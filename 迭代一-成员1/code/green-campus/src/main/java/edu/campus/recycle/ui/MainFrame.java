@@ -167,11 +167,11 @@ public class MainFrame extends JFrame {
         addNav(sidebar, "检索物品", "search");
         addNav(sidebar, "收藏夹", "favorites");
         addNav(sidebar, "发布物品", "publish");
-        addNav(sidebar, "我的物品", "my-items");
+        addNav(sidebar, isAdmin() ? "全部物品" : "我的物品", "my-items");
         addNav(sidebar, "流转记录", "trade");
         addNav(sidebar, "评价与信用", "review");
         addNav(sidebar, "统计报表", "statistics");
-        if ("ADMIN".equalsIgnoreCase(loginResult.getRole())) {
+        if (isAdmin()) {
             sidebar.add(new JSeparator());
             addNav(sidebar, "管理后台", "admin");
         }
@@ -271,10 +271,14 @@ public class MainFrame extends JFrame {
         return panel;
     }
 
-    private void showCard(String card, String title) {
-        if ("publish".equals(card)) {
-            // 发布是对话框动作：先切到「我的物品」，再弹出发布窗口，保存后直接看到结果。
-            showCard("my-items", "我的物品");
+    /** 当前登录用户是否为管理员（决定「我的物品」还是「全部物品」等文案）。 */
+    private boolean isAdmin() {
+        return "ADMIN".equalsIgnoreCase(loginResult.getRole());
+    }
+
+    private void showCard(String card, String title) {        if ("publish".equals(card)) {
+            // 发布是对话框动作：先切到物品列表，再弹出发布窗口，保存后直接看到结果。
+            showCard("my-items", isAdmin() ? "全部物品" : "我的物品");
             if (myItemPanel != null) {
                 myItemPanel.openPublishDialog();
             }

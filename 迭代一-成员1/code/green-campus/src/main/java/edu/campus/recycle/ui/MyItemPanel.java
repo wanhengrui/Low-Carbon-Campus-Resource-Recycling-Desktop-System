@@ -4,6 +4,7 @@ import edu.campus.recycle.controller.AppController;
 import edu.campus.recycle.dto.ItemQuery;
 import edu.campus.recycle.dto.PageResult;
 import edu.campus.recycle.entity.Item;
+import edu.campus.recycle.entity.User;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -24,7 +25,9 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -44,8 +47,10 @@ public class MyItemPanel extends JPanel {
     };
 
     private final AppController app;
-    private final ItemTableModel model = new ItemTableModel(true);
-    private final JTable table = new JTable(model);
+    private final boolean adminView;
+    private final int currentUserId;
+    private final ItemTableModel model;
+    private final JTable table;
 
     private final JTextField keywordField = new JTextField(16);
     private final JComboBox<String> statusBox = new JComboBox<>(STATUS_LABELS);
@@ -62,6 +67,7 @@ public class MyItemPanel extends JPanel {
     private final JButton nextButton = UiTheme.secondaryButton("下一页 ›");
 
     private final Map<Integer, String> categoryNames = new HashMap<>();
+    private final Map<Integer, String> ownerNames = new HashMap<>();
     private int pageNo = 1;
     private boolean loaded;
     private SwingWorker<?, ?> currentWorker;
@@ -69,6 +75,11 @@ public class MyItemPanel extends JPanel {
     public MyItemPanel(AppController app) {
         super(new BorderLayout(0, 12));
         this.app = app;
+        User current = app.getCurrentUser();
+        this.adminView = current != null && "ADMIN".equalsIgnoreCase(current.getRole());
+        this.currentUserId = current == null || current.getId() == null ? 0 : current.getId();
+        this.model = new ItemTableModel(true, adminView);
+        this.table = new JTable(model);
         setOpaque(false);
         buildUi();
         bindEvents();
@@ -87,6 +98,11 @@ public class MyItemPanel extends JPanel {
         filter.add(editButton);
         filter.add(offShelfButton);
         filter.add(detailButton);
+        if (adminView) {
+            JLabel scope = label("管理员视图：显示全部用户的物品");
+            scope.setForeground(UiTheme.MUTED);
+            filter.add(scope);
+        }
 
         JPanel card = new JPanel(new BorderLayout());
         UiTheme.cardBorder(card);
@@ -202,12 +218,34 @@ public class MyItemPanel extends JPanel {
         if (currentWorker != null && !currentWorker.isDone()) {
             currentWorker.cancel(true);
         }
-        currentWorker = UiTasks.run(this, () -> app.searchManagedItems(query), page -> {
+        currentWorker = UiTasks.run(this, () -> {
+            PageResult<Item> page = app.searchManagedItems(query);
+            Map<Integer, String> names = adminView ? app.userNames(ownerIds(page)) : Map.of();
+            return new Loaded(page, names);
+        }, loaded -> {
             if (!app.isSessionCurrent(token)) {
                 return;
             }
-            render(page);
+            ownerNames.clear();
+            ownerNames.putAll(loaded.names());
+            model.setOwnerNames(ownerNames);
+            render(loaded.page());
         }, () -> setBusy(false), error -> UiTasks.showError(this, error));
+    }
+
+    /** 当前页涉及的发布者 ID（去重，供批量取名字）。 */
+    private List<Integer> ownerIds(PageResult<Item> page) {
+        List<Integer> ids = new ArrayList<>();
+        for (Item item : page.getRecords()) {
+            if (item.getOwnerId() != null && !ids.contains(item.getOwnerId())) {
+                ids.add(item.getOwnerId());
+            }
+        }
+        return ids;
+    }
+
+    /** 后台加载结果：当前页 + 发布者名字。 */
+    private record Loaded(PageResult<Item> page, Map<Integer, String> names) {
     }
 
     private void render(PageResult<Item> page) {
@@ -237,6 +275,15 @@ public class MyItemPanel extends JPanel {
         return model.getItemAt(table.convertRowIndexToModel(row));
     }
 
+    /** 发布者展示名，取不到时回退为 #id。 */
+    private String ownerLabel(Integer ownerId) {
+        if (ownerId == null) {
+            return "-";
+        }
+        String name = ownerNames.get(ownerId);
+        return name == null ? "#" + ownerId : name;
+    }
+
     private void editSelected() {
         Item item = selectedItem();
         if (item == null) {
@@ -246,6 +293,11 @@ public class MyItemPanel extends JPanel {
         if ("SOLD".equalsIgnoreCase(item.getStatus()) || "LOCKED".equalsIgnoreCase(item.getStatus())) {
             JOptionPane.showMessageDialog(this, "已成交或被锁定的物品不可修改", "提示",
                     JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        if (adminView && item.getOwnerId() != null && item.getOwnerId() != currentUserId) {
+            JOptionPane.showMessageDialog(this, "管理员不能修改他人发布的物品，可用「下架」处理违规内容",
+                    "提示", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
         PublishItemDialog dialog = new PublishItemDialog(
@@ -264,8 +316,9 @@ public class MyItemPanel extends JPanel {
                     "提示", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
+        String ownerHint = adminView ? "（发布者：" + ownerLabel(item.getOwnerId()) + "）" : "";
         int choice = JOptionPane.showConfirmDialog(this,
-                "确定下架《" + item.getTitle() + "》？进行中的流转申请会被自动取消。", "下架物品",
+                "确定下架《" + item.getTitle() + "》" + ownerHint + "？进行中的流转申请会被自动取消。", "下架物品",
                 JOptionPane.YES_NO_OPTION);
         if (choice != JOptionPane.YES_OPTION) {
             return;

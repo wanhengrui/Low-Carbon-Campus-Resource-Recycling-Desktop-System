@@ -135,6 +135,9 @@ public final class UiScreenshotTool {
             Thread.sleep(1000);
             capture(adminFrame[0], "10-admin-logs");
         }
+        clickNav(adminFrame[0], "全部物品");
+        Thread.sleep(1600);
+        capture(adminFrame[0], "11-admin-items");
         SwingUtilities.invokeAndWait(adminFrame[0]::dispose);
         app.logout();
         System.out.println("screenshots written to " + new File(OUT_DIR).getAbsolutePath());

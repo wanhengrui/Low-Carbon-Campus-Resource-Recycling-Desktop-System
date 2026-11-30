@@ -11,32 +11,56 @@ import java.util.Map;
 /**
  * 物品列表表格模型（迭代三成员3新增）。
  *
- * <p>只做实体到列的映射；分类名由外部以 {@code id → name} 映射注入，
- * 避免表格模型自己去查库。</p>
+ * <p>只做实体到列的映射；分类名与发布者名由外部以 {@code id → name} 映射注入，
+ * 避免表格模型自己去查库。列集合按需组装：状态列用于本人/管理视图，
+ * 发布者列只在管理员的全量视图里出现。</p>
  */
 public class ItemTableModel extends AbstractTableModel {
 
-    private static final String[] BASE_COLUMNS = {
-            "标题", "分类", "交易方式", "价格", "成色", "发布时间", "浏览", "收藏"
-    };
+    /** 列语义，避免用下标硬编码。 */
+    private enum Column {
+        TITLE, CATEGORY, TRADE, PRICE, CONDITION, STATUS, OWNER, TIME, VIEWS, FAVORITES
+    }
 
-    private static final String[] STATUS_COLUMNS = {
-            "标题", "分类", "交易方式", "价格", "成色", "状态", "发布时间", "浏览", "收藏"
-    };
-
-    private final boolean withStatus;
-    private final String[] columns;
+    private final List<Column> kinds = new ArrayList<>();
+    private final List<String> columns = new ArrayList<>();
 
     private List<Item> items = Collections.emptyList();
     private Map<Integer, String> categoryNames = Collections.emptyMap();
+    private Map<Integer, String> ownerNames = Collections.emptyMap();
 
     public ItemTableModel() {
-        this(false);
+        this(false, false);
     }
 
     public ItemTableModel(boolean withStatus) {
-        this.withStatus = withStatus;
-        this.columns = withStatus ? STATUS_COLUMNS.clone() : BASE_COLUMNS.clone();
+        this(withStatus, false);
+    }
+
+    /**
+     * @param withStatus 是否显示状态列
+     * @param withOwner  是否显示发布者列（管理员全量视图使用）
+     */
+    public ItemTableModel(boolean withStatus, boolean withOwner) {
+        add(Column.TITLE, "标题");
+        add(Column.CATEGORY, "分类");
+        add(Column.TRADE, "交易方式");
+        add(Column.PRICE, "价格");
+        add(Column.CONDITION, "成色");
+        if (withStatus) {
+            add(Column.STATUS, "状态");
+        }
+        if (withOwner) {
+            add(Column.OWNER, "发布者");
+        }
+        add(Column.TIME, "发布时间");
+        add(Column.VIEWS, "浏览");
+        add(Column.FAVORITES, "收藏");
+    }
+
+    private void add(Column kind, String name) {
+        kinds.add(kind);
+        columns.add(name);
     }
 
     /**
@@ -56,6 +80,16 @@ public class ItemTableModel extends AbstractTableModel {
      */
     public void setCategoryNames(Map<Integer, String> categoryNames) {
         this.categoryNames = categoryNames == null ? Collections.emptyMap() : categoryNames;
+        fireTableDataChanged();
+    }
+
+    /**
+     * 设置发布者 ID 到名称的映射（仅发布者列可见时使用）。
+     *
+     * @param ownerNames 映射，可为 {@code null}
+     */
+    public void setOwnerNames(Map<Integer, String> ownerNames) {
+        this.ownerNames = ownerNames == null ? Collections.emptyMap() : ownerNames;
         fireTableDataChanged();
     }
 
@@ -83,48 +117,45 @@ public class ItemTableModel extends AbstractTableModel {
 
     @Override
     public int getColumnCount() {
-        return columns.length;
+        return columns.size();
     }
 
     @Override
     public String getColumnName(int column) {
-        return columns[column];
+        return columns.get(column);
     }
 
     @Override
     public Class<?> getColumnClass(int columnIndex) {
-        int countColumn = withStatus ? 7 : 6;
-        return columnIndex >= countColumn ? Integer.class : String.class;
+        Column kind = kinds.get(columnIndex);
+        return kind == Column.VIEWS || kind == Column.FAVORITES ? Integer.class : String.class;
     }
 
     @Override
     public Object getValueAt(int rowIndex, int columnIndex) {
         Item item = items.get(rowIndex);
-        switch (columnIndex) {
-            case 0:
+        switch (kinds.get(columnIndex)) {
+            case TITLE:
                 return item.getTitle() == null ? "-" : item.getTitle();
-            case 1:
+            case CATEGORY:
                 return categoryName(item.getCategoryId());
-            case 2:
+            case TRADE:
                 return DisplayFormats.tradeType(item.getTradeType());
-            case 3:
+            case PRICE:
                 return DisplayFormats.price(item);
-            case 4:
+            case CONDITION:
                 return DisplayFormats.condition(item.getConditionLevel());
+            case STATUS:
+                return DisplayFormats.status(item.getStatus());
+            case OWNER:
+                return ownerName(item.getOwnerId());
+            case TIME:
+                return DisplayFormats.dateTime(item.getCreatedAt());
+            case VIEWS:
+                return item.getViewCount() == null ? 0 : item.getViewCount();
             default:
-                break;
+                return item.getFavoriteCount() == null ? 0 : item.getFavoriteCount();
         }
-        if (withStatus && columnIndex == 5) {
-            return DisplayFormats.status(item.getStatus());
-        }
-        int timeColumn = withStatus ? 6 : 5;
-        if (columnIndex == timeColumn) {
-            return DisplayFormats.dateTime(item.getCreatedAt());
-        }
-        if (columnIndex == timeColumn + 1) {
-            return item.getViewCount() == null ? 0 : item.getViewCount();
-        }
-        return item.getFavoriteCount() == null ? 0 : item.getFavoriteCount();
     }
 
     private String categoryName(Integer categoryId) {
@@ -133,5 +164,13 @@ public class ItemTableModel extends AbstractTableModel {
         }
         String name = categoryNames.get(categoryId);
         return name == null ? "分类#" + categoryId : name;
+    }
+
+    private String ownerName(Integer ownerId) {
+        if (ownerId == null) {
+            return "-";
+        }
+        String name = ownerNames.get(ownerId);
+        return name == null ? "#" + ownerId : name;
     }
 }

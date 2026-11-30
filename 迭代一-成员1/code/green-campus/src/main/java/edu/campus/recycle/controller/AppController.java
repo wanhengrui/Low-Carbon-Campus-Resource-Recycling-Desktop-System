@@ -21,7 +21,10 @@ import edu.campus.recycle.service.UserService;
 import edu.campus.recycle.util.ServiceFactory;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -248,6 +251,38 @@ public class AppController {
             throw new IllegalStateException("请先登录");
         }
         return userService.queryUsers(keyword, role, pageNo, pageSize);
+    }
+
+    /**
+     * 按 ID 批量取展示名（迭代三新增，供管理员列表显示发布者）。
+     *
+     * <p>取不到的用户回退为 {@code #id}，不因单个用户缺失打断整页渲染。</p>
+     *
+     * @param ids 用户 ID 集合，可为 {@code null}
+     * @return {@code id → 姓名/用户名}，按传入顺序
+     */
+    public Map<Integer, String> userNames(Collection<Integer> ids) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        Map<Integer, String> names = new LinkedHashMap<>();
+        if (ids == null) {
+            return names;
+        }
+        for (Integer id : ids) {
+            if (id == null || names.containsKey(id)) {
+                continue;
+            }
+            try {
+                User user = userService.findById(id);
+                String display = user.getRealName() == null || user.getRealName().isBlank()
+                        ? user.getUsername() : user.getRealName();
+                names.put(id, display == null || display.isBlank() ? "#" + id : display);
+            } catch (RuntimeException ex) {
+                names.put(id, "#" + id);
+            }
+        }
+        return names;
     }
 
     /**

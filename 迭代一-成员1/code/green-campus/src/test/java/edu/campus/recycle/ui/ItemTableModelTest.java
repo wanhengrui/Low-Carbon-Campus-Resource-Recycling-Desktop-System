@@ -35,6 +35,21 @@ class ItemTableModelTest {
     }
 
     @Test
+    void ownerColumnAppearsOnlyInAdminView() {
+        ItemTableModel model = new ItemTableModel(true, true);
+        model.setItems(List.of(sample()));
+
+        assertEquals(10, model.getColumnCount());
+        assertEquals("发布者", model.getColumnName(6));
+        assertEquals("#2", model.getValueAt(0, 6), "没有名字映射时回退为 #id");
+        assertEquals("2026-11-30 10:00", model.getValueAt(0, 7));
+        assertEquals(12, model.getValueAt(0, 8));
+
+        model.setOwnerNames(Map.of(2, "张三"));
+        assertEquals("张三", model.getValueAt(0, 6));
+    }
+
+    @Test
     void cellsMapItemFields() {
         ItemTableModel model = new ItemTableModel();
         model.setCategoryNames(Map.of(3, "图书教材"));
