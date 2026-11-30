@@ -195,4 +195,11 @@ public class FavoritePanel extends JPanel {
         removeButton.setEnabled(!busy);
         detailButton.setEnabled(!busy);
     }
+
+    /** 关窗/注销时取消在跑的后台任务（回调由会话代次兜底）。 */
+    public void cancelWorkers() {
+        if (currentWorker != null && !currentWorker.isDone()) {
+            currentWorker.cancel(true);
+        }
+    }
 }

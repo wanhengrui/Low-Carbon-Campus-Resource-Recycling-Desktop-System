@@ -89,6 +89,14 @@ public class PublishItemDialog extends JDialog {
         }
         conditionBox.setSelectedItem(existing != null && existing.getConditionLevel() != null
                 ? existing.getConditionLevel() : 9);
+        addWindowListener(new java.awt.event.WindowAdapter() {
+            @Override
+            public void windowClosed(java.awt.event.WindowEvent e) {
+                if (currentWorker != null) {
+                    currentWorker.cancel(true);
+                }
+            }
+        });
         loadCategories();
     }
 

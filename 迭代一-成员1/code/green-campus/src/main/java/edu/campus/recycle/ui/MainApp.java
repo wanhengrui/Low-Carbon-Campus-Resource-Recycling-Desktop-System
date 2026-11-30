@@ -17,6 +17,7 @@ public final class MainApp {
     public static void main(String[] args) {
         // sqlite-jdbc 首次连接需要往 java.io.tmpdir 解压原生库，先确保该目录可用。
         TempDirSupport.ensureUsable();
+        installExceptionHandler();
         if (GraphicsEnvironment.isHeadless()) {
             System.err.println("当前环境为 headless，无法显示 Swing 界面。请在有桌面的环境运行 run-ui.bat。");
             return;
@@ -56,5 +57,24 @@ public final class MainApp {
         DbConfig.getInstance().applyToDbUtil();
         if (reset) DatabaseInitializer.reset(true);
         else DatabaseInitializer.initialize();
+    }
+
+    /**
+     * 兜底未捕获异常：后台线程与 EDT 都走这里，先写日志再提示用户。
+     *
+     * <p>只弹一次提示框，避免异常风暴把桌面刷满；提示后仍可继续操作。</p>
+     */
+    static void installExceptionHandler() {
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            System.err.println("[ui-fatal] 线程 " + thread.getName() + " 未捕获异常：" + error);
+            error.printStackTrace();
+            if (GraphicsEnvironment.isHeadless()) {
+                return;
+            }
+            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null,
+                    "程序遇到未处理的错误：\n" + UiTasks.messageOf(error)
+                            + "\n\n可以继续操作；若反复出现，请截图并重启程序。",
+                    "未处理的错误", JOptionPane.ERROR_MESSAGE));
+        });
     }
 }

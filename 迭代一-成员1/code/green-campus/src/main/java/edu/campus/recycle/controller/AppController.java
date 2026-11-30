@@ -7,12 +7,14 @@ import edu.campus.recycle.dto.LoginResult;
 import edu.campus.recycle.dto.PageResult;
 import edu.campus.recycle.dto.StatisticsDTO;
 import edu.campus.recycle.entity.Item;
+import edu.campus.recycle.entity.ItemImage;
 import edu.campus.recycle.entity.Category;
 import edu.campus.recycle.entity.TradeFlow;
 import edu.campus.recycle.entity.User;
 import edu.campus.recycle.service.AdminService;
 import edu.campus.recycle.service.CategoryService;
 import edu.campus.recycle.service.FavoriteService;
+import edu.campus.recycle.service.ItemImageService;
 import edu.campus.recycle.service.ItemService;
 import edu.campus.recycle.service.ReviewService;
 import edu.campus.recycle.service.StatisticService;
@@ -43,6 +45,7 @@ public class AppController {
     private final StatisticService statisticService;
     private final CategoryService categoryService;
     private final AdminService adminService;
+    private final ItemImageService itemImageService;
 
     /** 会话代次：登录/注销时自增，界面用它丢弃旧会话的异步回调。 */
     private final AtomicLong sessionToken = new AtomicLong();
@@ -65,6 +68,7 @@ public class AppController {
         this.statisticService = factory.getStatisticService();
         this.categoryService = factory.getCategoryService();
         this.adminService = factory.getAdminService();
+        this.itemImageService = factory.getItemImageService();
     }
 
     /**
@@ -170,6 +174,20 @@ public class AppController {
     public Item itemDetail(int itemId) {
         return currentUser == null ? itemService.detail(itemId)
                 : itemService.detailForViewer(itemId, currentUser.getId());
+    }
+
+    /**
+     * 物品图片路径（迭代三 PR #4）。
+     *
+     * <p>先复用 {@link #itemDetail(int)} 的可见性校验，避免通过图片接口读到
+     * 非公开物品的图片；随后返回已落盘的相对路径，由界面决定如何预览。</p>
+     *
+     * @param itemId 物品 ID
+     * @return 图片列表，可能为空
+     */
+    public List<ItemImage> images(int itemId) {
+        itemDetail(itemId);
+        return itemImageService.listByItem(itemId);
     }
 
     public TradeFlow applyTrade(int itemId, String remark) {

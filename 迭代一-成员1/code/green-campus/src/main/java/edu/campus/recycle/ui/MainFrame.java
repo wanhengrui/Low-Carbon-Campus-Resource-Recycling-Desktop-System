@@ -306,6 +306,7 @@ public class MainFrame extends JFrame {
         if (choice != JOptionPane.YES_OPTION) {
             return;
         }
+        cancelAllWorkers();
         appController.logout();
         dispose();
         System.exit(0);
@@ -317,9 +318,23 @@ public class MainFrame extends JFrame {
         if (choice != JOptionPane.YES_OPTION) {
             return;
         }
+        cancelAllWorkers();
         appController.logout();
         dispose();
         new LoginFrame(appController).setVisible(true);
+    }
+
+    /** 关窗或注销前取消各面板仍在跑的后台任务，避免它们继续占用连接。 */
+    private void cancelAllWorkers() {
+        if (searchPanel != null) {
+            searchPanel.cancelWorkers();
+        }
+        if (favoritePanel != null) {
+            favoritePanel.cancelWorkers();
+        }
+        if (myItemPanel != null) {
+            myItemPanel.cancelWorkers();
+        }
     }
 
     private String roleLabel(String role) {

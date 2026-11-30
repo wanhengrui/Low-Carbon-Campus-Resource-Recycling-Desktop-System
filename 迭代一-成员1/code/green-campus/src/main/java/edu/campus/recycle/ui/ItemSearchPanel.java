@@ -394,4 +394,11 @@ public class ItemSearchPanel extends JPanel {
         resetButton.setEnabled(!busy);
         searchButton.setText(busy ? "查询中…" : "查 询");
     }
+
+    /** 关窗/注销时取消在跑的后台查询（回调由会话代次兜底）。 */
+    public void cancelWorkers() {
+        if (currentWorker != null && !currentWorker.isDone()) {
+            currentWorker.cancel(true);
+        }
+    }
 }

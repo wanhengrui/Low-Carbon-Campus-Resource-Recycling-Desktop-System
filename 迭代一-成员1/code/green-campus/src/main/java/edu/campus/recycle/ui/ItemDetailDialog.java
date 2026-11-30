@@ -2,10 +2,12 @@ package edu.campus.recycle.ui;
 
 import edu.campus.recycle.controller.AppController;
 import edu.campus.recycle.entity.Item;
+import edu.campus.recycle.entity.ItemImage;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -18,8 +20,15 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Window;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,10 +50,12 @@ public class ItemDetailDialog extends JDialog {
     private final JLabel tagsLabel = new JLabel(" ");
     private final JLabel hintLabel = new JLabel(" ");
     private final JTextArea descriptionArea = new JTextArea(7, 40);
+    private final JPanel imagePanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 6));
     private final JButton favoriteButton = UiTheme.primaryButton("收藏 / 取消收藏");
     private final JButton closeButton = UiTheme.secondaryButton("关闭");
 
     private Item item;
+    private List<BufferedImage> thumbs = List.of();
     private SwingWorker<?, ?> worker;
 
     public ItemDetailDialog(Window owner, AppController app, int itemId, Map<Integer, String> categoryNames) {
@@ -54,9 +65,17 @@ public class ItemDetailDialog extends JDialog {
         this.categoryNames = categoryNames;
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setContentPane(buildContent());
-        setMinimumSize(new Dimension(640, 560));
+        setMinimumSize(new Dimension(660, 640));
         pack();
         setLocationRelativeTo(owner);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                if (worker != null) {
+                    worker.cancel(true);
+                }
+            }
+        });
         loadDetail();
     }
 
@@ -110,6 +129,24 @@ public class ItemDetailDialog extends JDialog {
         tagsLabel.setHorizontalAlignment(SwingConstants.LEFT);
 
         body.add(Box.createVerticalStrut(10));
+        JLabel imageTitle = new JLabel("物品图片");
+        imageTitle.setFont(new Font("Microsoft YaHei", Font.BOLD, 13));
+        imageTitle.setForeground(UiTheme.MUTED);
+        imageTitle.setAlignmentX(LEFT_ALIGNMENT);
+        imagePanel.setOpaque(false);
+        JScrollPane imageScroll = new JScrollPane(imagePanel);
+        imageScroll.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER));
+        imageScroll.setAlignmentX(LEFT_ALIGNMENT);
+        imageScroll.setPreferredSize(new Dimension(560, 140));
+        imageScroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 140));
+        imageScroll.setVerticalScrollBarPolicy(JScrollPane.VERTICAL_SCROLLBAR_NEVER);
+        imageScroll.getHorizontalScrollBar().setUnitIncrement(16);
+        imageScroll.getViewport().setBackground(Color.WHITE);
+
+        body.add(imageTitle);
+        body.add(Box.createVerticalStrut(6));
+        body.add(imageScroll);
+        body.add(Box.createVerticalStrut(12));
         body.add(descTitle);
         body.add(Box.createVerticalStrut(6));
         body.add(descScroll);
@@ -138,24 +175,37 @@ public class ItemDetailDialog extends JDialog {
 
     private void loadDetail() {
         final long token = app.sessionToken();
-        worker = UiTasks.run(this, () -> app.itemDetail(itemId),
-                loaded -> {
-                    if (!app.isSessionCurrent(token)) {
-                        return;
-                    }
-                    this.item = loaded;
-                    render(loaded);
-                },
-                null,
-                error -> {
-                    UiTasks.showError(this, error);
-                    dispose();
-                });
+        worker = UiTasks.run(this, () -> {
+            Item detail = app.itemDetail(itemId);
+            List<BufferedImage> loaded = new ArrayList<>();
+            for (ItemImage image : app.images(itemId)) {
+                BufferedImage thumb = ImageThumbnails.loadAndScale(Path.of(image.getFilePath()), 110);
+                if (thumb != null) {
+                    loaded.add(thumb);
+                }
+            }
+            return new Detail(detail, loaded);
+        }, loaded -> {
+            if (!app.isSessionCurrent(token)) {
+                return;
+            }
+            this.item = loaded.item();
+            this.thumbs = loaded.thumbs();
+            render(this.item);
+        }, null, error -> {
+            UiTasks.showError(this, error);
+            dispose();
+        });
+    }
+
+    /** 后台加载结果：详情 + 已缩放图片。 */
+    private record Detail(Item item, List<BufferedImage> thumbs) {
     }
 
     private void render(Item loaded) {
         titleLabel.setText("<html><body style='width:520px'>" + escape(loaded.getTitle()) + "</body></html>");
         priceLabel.setText(DisplayFormats.price(loaded));
+        renderImages();
 
         String category = loaded.getCategoryId() == null ? "-"
                 : (categoryNames == null ? "分类#" + loaded.getCategoryId()
@@ -182,6 +232,25 @@ public class ItemDetailDialog extends JDialog {
         tagsLabel.setText(loaded.getTags() == null || loaded.getTags().isBlank()
                 ? "标签：无" : "标签：" + loaded.getTags());
         hintLabel.setText(" ");
+    }
+
+    /** 渲染缩略图；文件缺失时给出明确占位，不弹错误。 */
+    private void renderImages() {
+        imagePanel.removeAll();
+        if (thumbs.isEmpty()) {
+            JLabel empty = new JLabel("（无图片，或图片文件缺失）");
+            empty.setForeground(UiTheme.MUTED);
+            empty.setFont(new Font("Microsoft YaHei", Font.PLAIN, 12));
+            imagePanel.add(empty);
+        } else {
+            for (BufferedImage thumb : thumbs) {
+                JLabel label = new JLabel(new ImageIcon(thumb));
+                label.setBorder(BorderFactory.createLineBorder(UiTheme.BORDER));
+                imagePanel.add(label);
+            }
+        }
+        imagePanel.revalidate();
+        imagePanel.repaint();
     }
 
     private void toggleFavorite() {

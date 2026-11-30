@@ -152,3 +152,38 @@ mvn -Pcoverage clean verify
 - 流转（FR-11）、评价/信用（FR-12/13）、统计与 CSV（FR-14/15）、消息（FR-10）均未开始，依赖成员2 的接口包装与 `MessageService`
 - 用户列表无总数接口，只展示前 100 条
 - 图片预览、窗口关闭取消 worker、全局未捕获异常处理仍待做
+
+---
+
+## PR #4：GUI 打磨（图片预览 / 生命周期 / 异常兜底）
+
+**标题**：`迭代三 成员3 PR-4：详情页图片预览与窗口生命周期修补`
+
+**实现页面 / FR 编号**：FR-07 物品详情（补充图片展示）；无新增 FR。
+
+**调用接口**：`AppController.images(int)`；新增只读 `ItemImageService.listByItem(int)`。
+
+**数据与权限影响**：只读 `item_image`；先复用 `itemDetail` 的会话可见性校验，未授权物品不返回图片路径；无写操作、无 schema 变更。
+
+**人工操作步骤**
+
+1. `zhangsan` 登录 →「检索物品」→ 双击「带图片的示例物品」→ 详情页显示缩略图；
+2. 打开种子物品（其图片文件不存在）→ 显示「无图片，或图片文件缺失」；
+3. 快速切页后立即注销 → 旧查询不再刷新界面；
+4. 关闭详情框/发布框 → 后台任务被取消。
+
+**截图**：`迭代三-成员3/截图/03-物品详情.png`
+
+**测试命令与结果**
+
+```powershell
+mvn -Pcoverage clean verify
+```
+
+`Tests run: 180, Failures: 0, Errors: 0`，覆盖率门禁通过。
+
+**仍未完成的任务**
+
+- 缩略图不支持点击放大/翻页；
+- `ItemService.updateItem` 仍不支持更换图片（需成员2 补 `replaceImages`）；
+- 全局异常只打日志与提示，未写 `operation_log`。

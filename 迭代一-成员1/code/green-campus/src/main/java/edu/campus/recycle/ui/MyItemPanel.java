@@ -357,4 +357,11 @@ public class MyItemPanel extends JPanel {
         offShelfButton.setEnabled(!busy);
         searchButton.setText(busy ? "查询中…" : "查 询");
     }
+
+    /** 关窗/注销时取消在跑的后台任务（回调由会话代次兜底）。 */
+    public void cancelWorkers() {
+        if (currentWorker != null && !currentWorker.isDone()) {
+            currentWorker.cancel(true);
+        }
+    }
 }

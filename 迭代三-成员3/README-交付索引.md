@@ -9,7 +9,8 @@
 |---|---|---|---|---|
 | PR-A | `768a431` | 检索、详情、收藏夹 | 148 项测试 | [PR-A-浏览详情收藏.md](PR-A-浏览详情收藏.md) |
 | PR-B | `c21cc3c` | 发布、图片落盘、我的物品、修改/下架 | 166 项测试 | [PR-B-发布与我的物品.md](PR-B-发布与我的物品.md) |
-| PR-C | `74430a1` + `692ffd5` | 管理后台 + 管理员全量视图修复 | **176 项测试** | [PR-C-管理后台.md](PR-C-管理后台.md) |
+| PR-C | `74430a1` + `692ffd5` | 管理后台 + 管理员全量视图修复 | 176 项测试 | [PR-C-管理后台.md](PR-C-管理后台.md) |
+| PR-4 | 分支最新提交 | 图片预览、关窗取消任务、全局异常兜底 | **180 项测试** | [PR-4-GUI打磨.md](PR-4-GUI打磨.md) |
 
 全量验证命令（在 `迭代一-成员1/code/green-campus` 下）：
 
@@ -17,7 +18,7 @@
 mvn -Pcoverage clean verify
 ```
 
-最近一次结果：`Tests run: 176, Failures: 0, Errors: 0, Skipped: 0`，`All coverage checks have been met`，`BUILD SUCCESS`。
+最近一次结果：`Tests run: 180, Failures: 0, Errors: 0, Skipped: 0`，`All coverage checks have been met`，`BUILD SUCCESS`。
 
 ## 2. 界面截图
 

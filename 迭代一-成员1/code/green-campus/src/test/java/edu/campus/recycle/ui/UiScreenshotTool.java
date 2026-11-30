@@ -22,6 +22,7 @@ import java.awt.Window;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.math.BigDecimal;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,6 +52,7 @@ public final class UiScreenshotTool {
         LoginResult admin = app.login("admin", "Admin@123");
         LoginResult student = app.login("zhangsan", "Student@123");
         publishAndApprove(app, admin);
+        int imageItemId = publishItemWithImage(app, admin);
         app.login("zhangsan", "Student@123");
 
         List<Integer> onSale = onSaleIds(app);
@@ -80,7 +82,7 @@ public final class UiScreenshotTool {
         if (!onSale.isEmpty()) {
             ItemDetailDialog[] dialogHolder = new ItemDetailDialog[1];
             SwingUtilities.invokeAndWait(() -> {
-                ItemDetailDialog dialog = new ItemDetailDialog(frameHolder[0], app, onSale.get(0), categoryNames);
+                ItemDetailDialog dialog = new ItemDetailDialog(frameHolder[0], app, imageItemId, categoryNames);
                 dialog.setModalityType(Dialog.ModalityType.MODELESS);
                 dialog.setVisible(true);
                 dialogHolder[0] = dialog;
@@ -142,6 +144,42 @@ public final class UiScreenshotTool {
         app.logout();
         System.out.println("screenshots written to " + new File(OUT_DIR).getAbsolutePath());
         System.exit(0);
+    }
+
+    /** 发布一件带真实图片的物品，让详情页图片预览有内容可看。 */
+    private static int publishItemWithImage(AppController app, LoginResult admin) throws Exception {
+        Path png = Path.of(OUT_DIR, "sample-item.png");
+        createSampleImage(png);
+        List<String> staged = new ImageStore().stage(List.of(png));
+        Item item = new Item();
+        item.setTitle("带图片的示例物品");
+        item.setDescription("用于验证详情页图片预览：这张图由工具生成并复制进 data/images。");
+        item.setCategoryId(2);
+        item.setTradeType("SELL");
+        item.setPrice(new BigDecimal("66"));
+        item.setOriginalPrice(new BigDecimal("199"));
+        item.setConditionLevel(9);
+        item.setTags("示例,图片");
+        Item created = app.publishItem(item, staged);
+        new ItemController().audit(admin.getUserId(), created.getId(), true, "演示数据自动审核通过");
+        return created.getId();
+    }
+
+    private static void createSampleImage(Path target) throws Exception {
+        BufferedImage image = new BufferedImage(420, 280, BufferedImage.TYPE_INT_RGB);
+        Graphics2D graphics = image.createGraphics();
+        try {
+            graphics.setColor(new java.awt.Color(31, 111, 92));
+            graphics.fillRect(0, 0, 420, 280);
+            graphics.setColor(new java.awt.Color(234, 244, 239));
+            graphics.fillRoundRect(40, 40, 340, 200, 24, 24);
+            graphics.setColor(new java.awt.Color(21, 34, 56));
+            graphics.setFont(new java.awt.Font("Microsoft YaHei", java.awt.Font.BOLD, 26));
+            graphics.drawString("示例图片", 138, 152);
+        } finally {
+            graphics.dispose();
+        }
+        ImageIO.write(image, "png", target.toFile());
     }
 
     private static void publishAndApprove(AppController app, LoginResult admin) {
