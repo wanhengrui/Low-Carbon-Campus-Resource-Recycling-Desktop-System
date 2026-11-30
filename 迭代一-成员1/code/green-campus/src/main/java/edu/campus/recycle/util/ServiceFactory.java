@@ -1,6 +1,7 @@
 package edu.campus.recycle.util;
 
 import edu.campus.recycle.service.AdminService;
+import edu.campus.recycle.service.CategoryService;
 import edu.campus.recycle.service.FavoriteService;
 import edu.campus.recycle.service.ItemService;
 import edu.campus.recycle.service.ReviewService;
@@ -8,6 +9,7 @@ import edu.campus.recycle.service.StatisticService;
 import edu.campus.recycle.service.TradeService;
 import edu.campus.recycle.service.UserService;
 import edu.campus.recycle.service.impl.AdminServiceImpl;
+import edu.campus.recycle.service.impl.CategoryServiceImpl;
 import edu.campus.recycle.service.impl.FavoriteServiceImpl;
 import edu.campus.recycle.service.impl.ItemServiceImpl;
 import edu.campus.recycle.service.impl.ReviewServiceImpl;
@@ -32,6 +34,7 @@ public final class ServiceFactory {
     private final ReviewService reviewService;
     private final StatisticService statisticService;
     private final AdminService adminService;
+    private final CategoryService categoryService;
 
     private ServiceFactory() {
         DaoFactory dao = DaoFactory.getInstance();
@@ -47,6 +50,7 @@ public final class ServiceFactory {
         this.statisticService = new StatisticServiceImpl(dao.getTradeFlowDao(), dao.getCategoryDao(),
                 dao.getSystemConfigDao(), new DefaultCarbonFactorStrategy());
         this.adminService = new AdminServiceImpl(dao.getCategoryDao(), dao.getOperationLogDao(), dao.getUserDao());
+        this.categoryService = new CategoryServiceImpl(dao.getCategoryDao());
     }
 
     /**
@@ -84,5 +88,9 @@ public final class ServiceFactory {
 
     public AdminService getAdminService() {
         return adminService;
+    }
+
+    public CategoryService getCategoryService() {
+        return categoryService;
     }
 }

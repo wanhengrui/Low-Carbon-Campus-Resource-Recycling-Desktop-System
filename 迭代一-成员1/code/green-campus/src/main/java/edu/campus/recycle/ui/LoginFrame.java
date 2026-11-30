@@ -26,7 +26,7 @@ import java.awt.Insets;
 import java.util.concurrent.ExecutionException;
 
 /**
- * 登录窗体（迭代一成员3骨架）。
+ * 登录窗体（迭代三沿用迭代一骨架）。
  *
  * <p>只通过 {@link AppController} 调用登录；登录成功后把当前用户会话带入
  * {@link MainFrame}。注册入口打开 {@link RegisterDialog}。</p>
@@ -68,7 +68,7 @@ public class LoginFrame extends JFrame {
         JLabel subtitle = new JLabel("闲置物品循环流转平台");
         subtitle.setFont(new Font("Microsoft YaHei", Font.PLAIN, 15));
         subtitle.setForeground(UiTheme.MUTED);
-        JLabel version = new JLabel("迭代一 · Swing 界面骨架");
+        JLabel version = new JLabel("迭代三 · 图形界面（开发中）");
         version.setFont(new Font("Microsoft YaHei", Font.PLAIN, 12));
         version.setForeground(UiTheme.GREEN);
         brand.add(title);

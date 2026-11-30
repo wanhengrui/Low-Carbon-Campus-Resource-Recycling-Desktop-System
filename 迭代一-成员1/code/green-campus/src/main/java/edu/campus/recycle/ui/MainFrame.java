@@ -22,12 +22,14 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.GridLayout;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 /**
  * 主窗体骨架：菜单栏 + 左侧导航 + 右侧 CardLayout。
  *
- * <p>迭代一只实现导航和占位卡片；检索、发布、流转、评价、统计、管理页面
- * 在迭代二/三接入真实 Controller。管理员菜单按角色动态显示。</p>
+ * <p>检索与收藏已在迭代三接入真实 Controller；发布、我的物品、流转、评价、统计、
+ * 管理后台按后续 PR 继续接入。管理员菜单按角色动态显示。</p>
  */
 public class MainFrame extends JFrame {
 
@@ -36,12 +38,20 @@ public class MainFrame extends JFrame {
     private final CardLayout cardLayout = new CardLayout();
     private final JPanel contentPanel = new JPanel(cardLayout);
     private final JLabel titleLabel = new JLabel("首页");
+    private ItemSearchPanel searchPanel;
+    private FavoritePanel favoritePanel;
 
     public MainFrame(AppController appController, LoginResult loginResult) {
         super("绿色校园 · 工作台");
         this.appController = appController;
         this.loginResult = loginResult;
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                exitApplication();
+            }
+        });
         setMinimumSize(new Dimension(1080, 700));
         setJMenuBar(buildMenuBar());
         setContentPane(buildContent());
@@ -64,7 +74,7 @@ public class MainFrame extends JFrame {
         JMenu help = new JMenu("帮助");
         JMenuItem about = new JMenuItem("关于");
         about.addActionListener(e -> JOptionPane.showMessageDialog(this,
-                "绿色校园 · 闲置物品循环流转平台\n迭代一 Swing 界面骨架\n成员3：GUI / 复用 / 交付",
+                "绿色校园 · 闲置物品循环流转平台\n迭代三 · 图形界面（浏览/详情/收藏已接入）\n成员3：GUI / 部署 / 演示",
                 "关于", JOptionPane.INFORMATION_MESSAGE));
         help.add(about);
         bar.add(system);
@@ -92,10 +102,12 @@ public class MainFrame extends JFrame {
 
         contentPanel.setOpaque(false);
         contentPanel.add(buildHome(), "home");
-        contentPanel.add(placeholder("检索物品", "关键词、分类、价格区间、排序、分页；"
-                + "迭代二接入 ItemController.search。"), "search");
+        searchPanel = new ItemSearchPanel(appController);
+        contentPanel.add(searchPanel, "search");
+        favoritePanel = new FavoritePanel(appController);
+        contentPanel.add(favoritePanel, "favorites");
         contentPanel.add(placeholder("发布物品", "标题、分类、描述、交易方式、价格、成色、标签、图片；"
-                + "迭代二接入 ItemController.publish。"), "publish");
+                + "迭代三 PR-B 接入 AppController.publishItem。"), "publish");
         contentPanel.add(placeholder("我的物品", "我发布的物品、修改与下架；"
                 + "待成员2补齐按 ownerId 查询的 Controller 方法后接入。"), "my-items");
         contentPanel.add(placeholder("流转记录", "我收到/我发起的申请、同意、成交、取消与历史；"
@@ -153,6 +165,7 @@ public class MainFrame extends JFrame {
 
         addNav(sidebar, "首页", "home");
         addNav(sidebar, "检索物品", "search");
+        addNav(sidebar, "收藏夹", "favorites");
         addNav(sidebar, "发布物品", "publish");
         addNav(sidebar, "我的物品", "my-items");
         addNav(sidebar, "流转记录", "trade");
@@ -163,7 +176,7 @@ public class MainFrame extends JFrame {
             addNav(sidebar, "管理后台", "admin");
         }
         sidebar.add(Box.createVerticalGlue());
-        JLabel version = new JLabel("迭代一 · 成员3 骨架");
+        JLabel version = new JLabel("迭代三 · 成员3");
         version.setForeground(UiTheme.MUTED);
         version.setFont(new Font("Microsoft YaHei", Font.PLAIN, 11));
         version.setAlignmentX(LEFT_ALIGNMENT);
@@ -205,15 +218,15 @@ public class MainFrame extends JFrame {
         JPanel card = new JPanel();
         UiTheme.cardBorder(card);
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        JLabel cardTitle = new JLabel("迭代一交付：可运行骨架");
+        JLabel cardTitle = new JLabel("迭代三进度：浏览 / 详情 / 收藏已接通真实数据");
         cardTitle.setFont(new Font("Microsoft YaHei", Font.BOLD, 16));
         cardTitle.setForeground(UiTheme.GREEN);
         card.add(cardTitle);
         card.add(Box.createVerticalStrut(10));
-        card.add(line("✓ 登录真实走 UserController / AppController 与 SQLite 种子账号。"));
-        card.add(line("✓ 主界面采用菜单 + 左侧导航 + CardLayout，按角色显示管理员入口。"));
-        card.add(line("✓ 业务页面为占位卡片；检索、发布、流转、评价、统计、管理在迭代二/三接入。"));
-        card.add(line("✓ 所有耗时操作统一使用 SwingWorker，不在 EDT 中访问数据库。"));
+        card.add(line("√ 登录、注册、导航沿用迭代一成果，全部经 Controller 与 SQLite。"));
+        card.add(line("√ 检索：关键词、分类、价格区间、成色、交易方式、排序与分页。"));
+        card.add(line("√ 详情：双击列表查看完整信息，可直接收藏/取消收藏。"));
+        card.add(line("○ 发布、我的物品、流转、评价、统计、管理后台按迭代三计划继续接入。"));
         card.add(Box.createVerticalStrut(12));
         JLabel hint = new JLabel("演示账号：admin / Admin@123　或　zhangsan / Student@123");
         hint.setForeground(UiTheme.MUTED);
@@ -248,7 +261,7 @@ public class MainFrame extends JFrame {
         card.add(Box.createVerticalStrut(12));
         card.add(desc);
         card.add(Box.createVerticalStrut(18));
-        JLabel notice = new JLabel("占位页：迭代一仅交付导航壳，不实现本页业务。");
+        JLabel notice = new JLabel("占位页：本页将在迭代三后续 PR 接入真实业务。");
         notice.setForeground(UiTheme.GREEN);
         notice.setFont(new Font("Microsoft YaHei", Font.PLAIN, 12));
         card.add(notice);
@@ -257,8 +270,25 @@ public class MainFrame extends JFrame {
     }
 
     private void showCard(String card, String title) {
+        if ("search".equals(card) && searchPanel != null) {
+            searchPanel.ensureLoaded();
+        }
+        if ("favorites".equals(card) && favoritePanel != null) {
+            favoritePanel.ensureLoaded();
+        }
         cardLayout.show(contentPanel, card);
         titleLabel.setText(title);
+    }
+
+    private void exitApplication() {
+        int choice = JOptionPane.showConfirmDialog(this, "确认退出系统？", "退出",
+                JOptionPane.YES_NO_OPTION);
+        if (choice != JOptionPane.YES_OPTION) {
+            return;
+        }
+        appController.logout();
+        dispose();
+        System.exit(0);
     }
 
     private void logout() {

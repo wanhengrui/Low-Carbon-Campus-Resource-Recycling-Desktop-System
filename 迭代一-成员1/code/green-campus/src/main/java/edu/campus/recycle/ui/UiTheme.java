@@ -5,6 +5,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.UIManager;
 import javax.swing.plaf.FontUIResource;
+import javax.swing.plaf.basic.BasicButtonUI;
 import java.awt.Color;
 import java.awt.Font;
 import java.util.Enumeration;
@@ -57,9 +58,13 @@ public final class UiTheme {
     /** 主操作按钮：深绿色底、白字。 */
     public static JButton primaryButton(String text) {
         JButton button = new JButton(text);
+        // Windows 系统外观会忽略自定义底色，统一改用基础 UI 才能稳定呈现主题色。
+        button.setUI(new BasicButtonUI());
         button.setBackground(GREEN);
         button.setForeground(Color.WHITE);
         button.setOpaque(true);
+        button.setContentAreaFilled(true);
+        button.setBorderPainted(false);
         button.setBorder(BorderFactory.createEmptyBorder(9, 18, 9, 18));
         button.setFocusPainted(false);
         button.setFont(new Font("Microsoft YaHei", Font.BOLD, 14));
@@ -69,9 +74,11 @@ public final class UiTheme {
     /** 次要按钮：白底、深色边。 */
     public static JButton secondaryButton(String text) {
         JButton button = new JButton(text);
+        button.setUI(new BasicButtonUI());
         button.setBackground(Color.WHITE);
         button.setForeground(INK);
         button.setOpaque(true);
+        button.setContentAreaFilled(true);
         button.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createLineBorder(BORDER),
                 BorderFactory.createEmptyBorder(8, 16, 8, 16)));

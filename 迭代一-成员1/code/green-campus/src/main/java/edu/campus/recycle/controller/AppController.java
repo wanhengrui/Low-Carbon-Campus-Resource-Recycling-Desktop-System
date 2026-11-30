@@ -7,8 +7,10 @@ import edu.campus.recycle.dto.LoginResult;
 import edu.campus.recycle.dto.PageResult;
 import edu.campus.recycle.dto.StatisticsDTO;
 import edu.campus.recycle.entity.Item;
+import edu.campus.recycle.entity.Category;
 import edu.campus.recycle.entity.TradeFlow;
 import edu.campus.recycle.entity.User;
+import edu.campus.recycle.service.CategoryService;
 import edu.campus.recycle.service.FavoriteService;
 import edu.campus.recycle.service.ItemService;
 import edu.campus.recycle.service.ReviewService;
@@ -19,6 +21,7 @@ import edu.campus.recycle.util.ServiceFactory;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * 应用控制器骨架：位于 UI 与 Service 之间，负责会话状态（当前登录用户）编排。
@@ -34,6 +37,10 @@ public class AppController {
     private final TradeService tradeService;
     private final ReviewService reviewService;
     private final StatisticService statisticService;
+    private final CategoryService categoryService;
+
+    /** 会话代次：登录/注销时自增，界面用它丢弃旧会话的异步回调。 */
+    private final AtomicLong sessionToken = new AtomicLong();
 
     /** 只从控制器会话取得日志查询身份，UI 不传入管理员 ID。 */
     public List<edu.campus.recycle.entity.OperationLog> recentLogs(int limit) {
@@ -51,6 +58,7 @@ public class AppController {
         this.tradeService = factory.getTradeService();
         this.reviewService = factory.getReviewService();
         this.statisticService = factory.getStatisticService();
+        this.categoryService = factory.getCategoryService();
     }
 
     /**
@@ -70,6 +78,7 @@ public class AppController {
         this.currentUser = null;
         LoginResult result = userService.login(username, rawPassword);
         this.currentUser = userService.findById(result.getUserId());
+        this.sessionToken.incrementAndGet();
         return result;
     }
 
@@ -78,6 +87,26 @@ public class AppController {
      */
     public void logout() {
         this.currentUser = null;
+        this.sessionToken.incrementAndGet();
+    }
+
+    /**
+     * 当前会话代次，界面在发起后台任务时记录，回调时用于丢弃旧会话结果。
+     *
+     * @return 会话代次
+     */
+    public long sessionToken() {
+        return sessionToken.get();
+    }
+
+    /**
+     * 判断异步回调是否仍属于当前会话。
+     *
+     * @param token 发起任务时记录的会话代次
+     * @return 仍属于当前会话返回 {@code true}
+     */
+    public boolean isSessionCurrent(long token) {
+        return sessionToken.get() == token;
     }
 
     public User getCurrentUser() {
@@ -130,6 +159,27 @@ public class AppController {
             throw new IllegalStateException("请先登录");
         }
         return favoriteService.toggle(currentUser.getId(), itemId);
+    }
+
+    /**
+     * 当前登录用户的收藏列表（迭代三新增，身份取自会话）。
+     *
+     * @return 收藏的物品，可能为空列表
+     */
+    public List<Item> listFavorites() {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        return favoriteService.listByUser(currentUser.getId());
+    }
+
+    /**
+     * 启用分类列表，供检索筛选项与发布表单使用（迭代三新增，只读）。
+     *
+     * @return 启用分类，按排序值升序
+     */
+    public List<Category> categories() {
+        return categoryService.listEnabled();
     }
 
     public List<StatisticsDTO> statistics() {
