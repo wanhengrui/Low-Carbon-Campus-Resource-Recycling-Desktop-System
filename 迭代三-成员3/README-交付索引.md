@@ -120,7 +120,18 @@ $env:TEMP = "$env:USERPROFILE\AppData\Local\Temp"
 $env:TMP  = $env:TEMP
 ```
 
-### 7.2 其他常见问题
+### 7.2 启动弹窗「数据库初始化失败 … Error opening connection」
+
+现象：双击启动后弹 `启动失败 / 数据库初始化失败：事务执行失败，已整体回滚：Error opening connection`。
+
+原因：sqlite-jdbc 第一次建连接时要把原生库解压到 `java.io.tmpdir`；如果进程继承到的
+临时目录已被清理（终端/沙箱会话结束后目录被删），解压失败，SQLite 只回报这一句。
+
+已修复：`TempDirSupport` 在 `MainApp` / `Main` 启动最早期检查 `java.io.tmpdir`，不可用时
+自动回退到工作目录下的 `data/tmp`；`run-ui-demo.bat` 也显式传 `-Djava.io.tmpdir=%CD%\data\tmp`。
+`data/tmp` 与 `data/ui-demo.db` 已加入 `.gitignore`。
+
+### 7.3 其他常见问题
 
 | 现象 | 原因 / 解法 |
 |---|---|

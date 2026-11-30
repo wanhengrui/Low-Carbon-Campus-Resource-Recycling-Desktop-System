@@ -50,7 +50,8 @@ echo Java : %JAVA%
 echo DB   : data\ui-demo.db
 echo Login: admin / Admin@123   zhangsan / Student@123
 echo.
-"%JAVA%" -Dfile.encoding=UTF-8 "-Ddb.url=jdbc:sqlite:data/ui-demo.db" %SEEDARG% -cp "target\green-campus-1.0.0.jar" edu.campus.recycle.ui.MainApp %APPARGS%
+if not exist "data\tmp" mkdir "data\tmp" >nul 2>&1
+"%JAVA%" -Dfile.encoding=UTF-8 "-Djava.io.tmpdir=%CD%\data\tmp" "-Ddb.url=jdbc:sqlite:data/ui-demo.db" %SEEDARG% -cp "target\green-campus-1.0.0.jar" edu.campus.recycle.ui.MainApp %APPARGS%
 if errorlevel 1 (
     echo.
     echo [ERROR] Java exited with code %errorlevel%.

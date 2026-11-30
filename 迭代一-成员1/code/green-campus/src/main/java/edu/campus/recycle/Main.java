@@ -12,6 +12,7 @@ import edu.campus.recycle.dto.ItemQuery;
 import edu.campus.recycle.dto.LoginResult;
 import edu.campus.recycle.dto.PageResult;
 import edu.campus.recycle.dto.StatisticsDTO;
+import edu.campus.recycle.util.TempDirSupport;
 import edu.campus.recycle.dto.TradeDetailDTO;
 import edu.campus.recycle.dto.UserCreditDTO;
 import edu.campus.recycle.entity.Category;
@@ -59,6 +60,8 @@ public final class Main {
     }
 
     public static void main(String[] args) {
+        // 控制台演示同样会建 SQLite 连接，先确保临时目录可用于解压原生库。
+        TempDirSupport.ensureUsable();
         System.out.println("============================================================");
         System.out.println(" 绿色校园闲置物品循环流转平台 · 控制台演示");
         System.out.println(" 技术栈：Java 17 + SQLite(JDBC) + 手写 DAO + 工厂/策略/观察者/模板方法");

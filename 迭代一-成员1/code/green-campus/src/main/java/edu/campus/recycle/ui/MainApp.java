@@ -3,6 +3,7 @@ package edu.campus.recycle.ui;
 import edu.campus.recycle.config.DatabaseInitializer;
 import edu.campus.recycle.config.DbConfig;
 import edu.campus.recycle.controller.AppController;
+import edu.campus.recycle.util.TempDirSupport;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -14,6 +15,8 @@ public final class MainApp {
     private MainApp() { }
 
     public static void main(String[] args) {
+        // sqlite-jdbc 首次连接需要往 java.io.tmpdir 解压原生库，先确保该目录可用。
+        TempDirSupport.ensureUsable();
         if (GraphicsEnvironment.isHeadless()) {
             System.err.println("当前环境为 headless，无法显示 Swing 界面。请在有桌面的环境运行 run-ui.bat。");
             return;
