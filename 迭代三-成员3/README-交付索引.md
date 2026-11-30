@@ -41,6 +41,15 @@ mvn -DskipTests package
 java -cp "target/green-campus-1.0.0.jar;target/test-classes" edu.campus.recycle.ui.UiScreenshotTool
 ```
 
+### 登录/注册冒烟（对应指南第 2 步）
+
+```powershell
+java -cp "target\green-campus-1.0.0.jar;target\test-classes" edu.campus.recycle.ui.UiLoginSmoke
+```
+
+驱动真实 `LoginFrame` 填入种子账号、点击登录、等待主窗口出现；再用 `UserController.register`
+注册新账号并回登验证。通过时输出 `LOGIN OK / REGISTER OK / RELOGIN OK / SMOKE PASSED`。
+
 ### 双击启动（推荐用于答辩/演示）
 
 直接双击 `迭代三-成员3\run-ui-demo.bat`：
