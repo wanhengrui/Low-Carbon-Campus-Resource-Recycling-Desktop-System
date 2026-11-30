@@ -41,6 +41,21 @@ mvn -DskipTests package
 java -cp "target/green-campus-1.0.0.jar;target/test-classes" edu.campus.recycle.ui.UiScreenshotTool
 ```
 
+### 双击启动（推荐用于答辩/演示）
+
+直接双击 `迭代三-成员3\run-ui-demo.bat`：
+
+- 自动按「工作区 `_tools` 的 JDK 17 → `JAVA_HOME` → `PATH`」顺序选 Java；
+- 首次运行且 `data/ui-demo.db` 不存在时自动导入演示数据，之后不再重复导入；
+- 带参数 `--reset` 运行会清库重建（会弹确认框）；
+- 命令行等价写法注意：**Windows PowerShell 5.1 会把未加引号的 `-D...` 当成命名参数**，
+  `-Ddb.url=...` 必须整体加引号，否则 java 会把 `.url=...` 当成主类名：
+
+```powershell
+& "$env:JAVA_HOME\bin\java.exe" "-Ddb.url=jdbc:sqlite:data/ui-demo.db" "-Dapp.seed.on.start=true" `
+  -cp "target\green-campus-1.0.0.jar" edu.campus.recycle.ui.MainApp
+```
+
 ## 3. 本轮新增/修改的关键文件
 
 **新增（`src/main/java/edu/campus/recycle/`）**
