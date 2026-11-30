@@ -45,7 +45,11 @@ class MainAppStartupTest {
     private int initialize(Path database, boolean reset) throws Exception {
         Path log = temp.resolve("startup-" + System.nanoTime() + ".log");
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
-        Process process = new ProcessBuilder(java, "-Ddb.url=jdbc:sqlite:" + database,
+        // 子进程显式指定临时目录：外层终端的 TEMP 可能指向已被清理的目录，
+        // 继承过去会让子 JVM/SQLite 建临时文件失败，导致与业务断言无关的退出码 1。
+        Process process = new ProcessBuilder(java,
+                "-Djava.io.tmpdir=" + temp.toAbsolutePath(),
+                "-Ddb.url=jdbc:sqlite:" + database,
                 "-Dapp.seed.on.start=false", "-cp", System.getProperty("java.class.path"),
                 Runner.class.getName(), Boolean.toString(reset))
                 .redirectErrorStream(true).redirectOutput(log.toFile()).start();

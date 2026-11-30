@@ -78,3 +78,36 @@ java -cp "target/green-campus-1.0.0.jar;target/test-classes" edu.campus.recycle.
 - JDK 17 与 Maven 3.9.9 已解压到工作区 `_tools/`（不属于仓库内容），构建时用：
   `JAVA_HOME=_tools/jdk17/jdk-17.0.13+11`，`mvn -s _tools/maven-settings.xml`。
 - 推送远端需要 GitHub 凭据；本轮提交均在本地 `feature/iter3-ui` 分支，由组员亲自 push。
+
+## 7. 排错
+
+### 7.1 所有 `@TempDir` 用例报 `Failed to create default temp directory`
+
+现象：172 项里约 117 项报同一个错（都是带 `@TempDir` 的用例），其余用例通过。
+
+原因：测试 JVM 的临时目录来自进程环境变量 `TEMP`/`TMP`；终端从更早的会话继承了
+`...\Temp\dsh-XXXXXX` 这类临时目录，目录被清理后就不存在了，`Files.createTempDirectory`
+直接失败，JUnit 只会抛出上面那句笼统的异常。
+
+已修复：`pom.xml` 的 surefire `argLine` 增加 `-Djava.io.tmpdir=target`，测试 JVM 的临时目录固定落在工程 `target/` 下，不再依赖外部 `TEMP`。另外 `MainAppStartupTest` 会再起一个子 JVM，子进程现在也显式传入 `-Djava.io.tmpdir=<用例临时目录>`，避免继承到已失效的 `TEMP`。
+
+注意 `java.io.tmpdir` 必须作为**启动参数**传入；只写 `<systemPropertyVariables>` 不生效，因为 JUnit 在启动阶段就缓存了由环境变量推导出的临时目录。也不要把 `TEMP` 环境变量整体改到 `target`：测试子 JVM 会在其中生成 `hsperfdata_*` 且带低完整性标签，`mvn clean` 会删不掉。
+
+验证方式：把 `TEMP`/`TMP` 指向一个不存在的目录后再跑 `mvn -Pcoverage clean verify`，仍是 `Tests run: 172, Failures: 0, Errors: 0`。
+
+临时绕过（不拉这次改动时）：
+
+```powershell
+$env:TEMP = "$env:USERPROFILE\AppData\Local\Temp"
+$env:TMP  = $env:TEMP
+```
+
+### 7.2 其他常见问题
+
+| 现象 | 原因 / 解法 |
+|---|---|
+| `UnsupportedClassVersionError` / `release 17 不受支持` | 用了系统 JDK 11；设 `JAVA_HOME` 或显式用 `$env:JAVA_HOME\bin\java.exe` |
+| `DB-001 建库脚本不存在` | 没在 `code/green-campus` 目录启动 |
+| Maven 卡在 Downloading | 少了 `-s _tools/maven-settings.xml`，或本地代理 7897 未启动 |
+| 启动界面报登录失败 | 用了旧的持久库且未导种子；加 `-Dapp.seed.on.start=true` 重建演示库 |
+

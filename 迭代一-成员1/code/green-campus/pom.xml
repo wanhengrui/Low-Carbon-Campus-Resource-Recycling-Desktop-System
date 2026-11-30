@@ -101,8 +101,11 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
                 <configuration>
-                    <!-- 普通测试默认无 agent；coverage profile 显式使用相对路径 agent。 -->
-                    <argLine>@{jacocoArgLine} -Dfile.encoding=UTF-8</argLine>
+                    <!-- 普通测试默认无 agent；coverage profile 显式使用相对路径 agent。
+                         java.io.tmpdir 必须作为启动参数传给测试 JVM：若只靠 systemPropertyVariables，
+                         JUnit 已在启动阶段缓存了环境变量推导出的临时目录，覆盖不生效。
+                         用相对路径 target 避免中文/空格工程路径进入命令行。 -->
+                    <argLine>@{jacocoArgLine} -Dfile.encoding=UTF-8 -Djava.io.tmpdir=target</argLine>
                     <!-- 固定测试 JVM 工作目录为工程根：JaCoCo 使用相对数据文件路径时不依赖调用位置 -->
                     <workingDirectory>${project.basedir}</workingDirectory>
                 </configuration>
@@ -199,7 +202,7 @@
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-surefire-plugin</artifactId>
                         <configuration>
-                            <argLine>"-javaagent:target/jacoco-agent.jar=destfile=${jacoco.datafile},append=false" -Dfile.encoding=UTF-8</argLine>
+                            <argLine>"-javaagent:target/jacoco-agent.jar=destfile=${jacoco.datafile},append=false" -Dfile.encoding=UTF-8 -Djava.io.tmpdir=target</argLine>
                         </configuration>
                     </plugin>
                     <plugin>
