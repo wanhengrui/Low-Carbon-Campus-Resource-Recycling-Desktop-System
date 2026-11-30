@@ -145,7 +145,7 @@ mvn -Pcoverage clean verify
 mvn -Pcoverage clean verify
 ```
 
-当前：`Tests run: 175, Failures: 0, Errors: 0`，覆盖率门禁通过；空目录 `java -jar` 控制台 9/9 通过。
+当前：`Tests run: 176, Failures: 0, Errors: 0`，覆盖率门禁通过；空目录 `java -jar` 控制台 9/9 通过。
 
 **仍未完成的任务**
 

@@ -9,7 +9,7 @@
 |---|---|---|---|---|
 | PR-A | `768a431` | 检索、详情、收藏夹 | 148 项测试 | [PR-A-浏览详情收藏.md](PR-A-浏览详情收藏.md) |
 | PR-B | `c21cc3c` | 发布、图片落盘、我的物品、修改/下架 | 166 项测试 | [PR-B-发布与我的物品.md](PR-B-发布与我的物品.md) |
-| PR-C | `74430a1` | 管理后台：审核/用户/分类/日志 | **172 项测试** | [PR-C-管理后台.md](PR-C-管理后台.md) |
+| PR-C | `74430a1` + `692ffd5` | 管理后台 + 管理员全量视图修复 | **176 项测试** | [PR-C-管理后台.md](PR-C-管理后台.md) |
 
 全量验证命令（在 `迭代一-成员1/code/green-campus` 下）：
 
@@ -17,7 +17,7 @@
 mvn -Pcoverage clean verify
 ```
 
-最近一次结果：`Tests run: 172, Failures: 0, Errors: 0, Skipped: 0`，`All coverage checks have been met`，`BUILD SUCCESS`。
+最近一次结果：`Tests run: 176, Failures: 0, Errors: 0, Skipped: 0`，`All coverage checks have been met`，`BUILD SUCCESS`。
 
 ## 2. 界面截图
 
@@ -121,7 +121,7 @@ java -cp "target\green-campus-1.0.0.jar;target\test-classes" edu.campus.recycle.
 
 注意 `java.io.tmpdir` 必须作为**启动参数**传入；只写 `<systemPropertyVariables>` 不生效，因为 JUnit 在启动阶段就缓存了由环境变量推导出的临时目录。也不要把 `TEMP` 环境变量整体改到 `target`：测试子 JVM 会在其中生成 `hsperfdata_*` 且带低完整性标签，`mvn clean` 会删不掉。
 
-验证方式：把 `TEMP`/`TMP` 指向一个不存在的目录后再跑 `mvn -Pcoverage clean verify`，仍是 `Tests run: 172, Failures: 0, Errors: 0`。
+验证方式：把 `TEMP`/`TMP` 指向一个不存在的目录后再跑 `mvn -Pcoverage clean verify`，仍是 `Tests run: 176, Failures: 0, Errors: 0`。
 
 临时绕过（不拉这次改动时）：
 

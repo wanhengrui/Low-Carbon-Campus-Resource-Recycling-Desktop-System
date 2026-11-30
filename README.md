@@ -134,7 +134,7 @@ git -c http.proxy=http://127.0.0.1:7897 -c https.proxy=http://127.0.0.1:7897 pus
 
 ## 迭代三进度（成员3，2026-11-30）
 
-工作分支 `feature/iter3-ui`（基于 `integration/iteration3 @ 3ddb32f`）；`mvn -Pcoverage clean verify` 当前 **175 项测试通过**。
+工作分支 `feature/iter3-ui`（基于 `integration/iteration3 @ 3ddb32f`）；`mvn -Pcoverage clean verify` 当前 **176 项测试通过**。
 交付细节与证据见 [迭代三-成员3/README-交付索引.md](迭代三-成员3/README-交付索引.md)。
 
 | 页面 | 状态 | 说明 |
