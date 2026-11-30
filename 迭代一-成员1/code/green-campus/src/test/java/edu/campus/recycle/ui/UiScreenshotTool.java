@@ -110,6 +110,32 @@ public final class UiScreenshotTool {
         SwingUtilities.invokeAndWait(publishHolder[0]::dispose);
 
         SwingUtilities.invokeAndWait(frameHolder[0]::dispose);
+
+        LoginResult adminLogin = app.login("admin", "Admin@123");
+        MainFrame[] adminFrame = new MainFrame[1];
+        SwingUtilities.invokeAndWait(() -> {
+            MainFrame frame = new MainFrame(app, adminLogin);
+            frame.setSize(1180, 760);
+            frame.setVisible(true);
+            adminFrame[0] = frame;
+        });
+        Thread.sleep(700);
+        clickNav(adminFrame[0], "管理后台");
+        Thread.sleep(1800);
+        capture(adminFrame[0], "07-admin-audit");
+        AdminPanel adminPanel = findPanel(adminFrame[0], AdminPanel.class);
+        if (adminPanel != null) {
+            SwingUtilities.invokeAndWait(() -> adminPanel.selectTab(1));
+            Thread.sleep(1200);
+            capture(adminFrame[0], "08-admin-users");
+            SwingUtilities.invokeAndWait(() -> adminPanel.selectTab(2));
+            Thread.sleep(1000);
+            capture(adminFrame[0], "09-admin-categories");
+            SwingUtilities.invokeAndWait(() -> adminPanel.selectTab(3));
+            Thread.sleep(1000);
+            capture(adminFrame[0], "10-admin-logs");
+        }
+        SwingUtilities.invokeAndWait(adminFrame[0]::dispose);
         app.logout();
         System.out.println("screenshots written to " + new File(OUT_DIR).getAbsolutePath());
         System.exit(0);
@@ -125,7 +151,8 @@ public final class UiScreenshotTool {
                 {"闲置台灯（暖光）", "免费送给需要的同学，自取。", "4", "FREE", "0", "9", "宿舍,台灯"},
                 {"英语四级真题套装", "只做了前两套，其余全新。", "1", "EXCHANGE", "0", "9", "教材,英语"}
         };
-        for (String[] row : rows) {
+        for (int i = 0; i < rows.length; i++) {
+            String[] row = rows[i];
             Item item = new Item();
             item.setTitle(row[0]);
             item.setDescription(row[1]);
@@ -135,7 +162,8 @@ public final class UiScreenshotTool {
             item.setConditionLevel(Integer.valueOf(row[5]));
             item.setTags(row[6]);
             Item created = app.publishItem(item, List.of());
-            if (created != null && created.getId() != null) {
+            // 留最后一件保持待审核，供管理后台审核页截图演示。
+            if (created != null && created.getId() != null && i < rows.length - 1) {
                 itemController.audit(admin.getUserId(), created.getId(), true, "演示数据自动审核通过");
             }
         }
@@ -166,6 +194,21 @@ public final class UiScreenshotTool {
         if (component instanceof Container) {
             for (Component child : ((Container) component).getComponents()) {
                 JButton found = findButton(child, text);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static <T> T findPanel(Component component, Class<T> type) {
+        if (type.isInstance(component)) {
+            return type.cast(component);
+        }
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) {
+                T found = findPanel(child, type);
                 if (found != null) {
                     return found;
                 }

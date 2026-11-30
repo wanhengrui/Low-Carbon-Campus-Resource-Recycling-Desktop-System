@@ -10,6 +10,7 @@ import edu.campus.recycle.entity.Item;
 import edu.campus.recycle.entity.Category;
 import edu.campus.recycle.entity.TradeFlow;
 import edu.campus.recycle.entity.User;
+import edu.campus.recycle.service.AdminService;
 import edu.campus.recycle.service.CategoryService;
 import edu.campus.recycle.service.FavoriteService;
 import edu.campus.recycle.service.ItemService;
@@ -38,6 +39,7 @@ public class AppController {
     private final ReviewService reviewService;
     private final StatisticService statisticService;
     private final CategoryService categoryService;
+    private final AdminService adminService;
 
     /** 会话代次：登录/注销时自增，界面用它丢弃旧会话的异步回调。 */
     private final AtomicLong sessionToken = new AtomicLong();
@@ -59,6 +61,7 @@ public class AppController {
         this.reviewService = factory.getReviewService();
         this.statisticService = factory.getStatisticService();
         this.categoryService = factory.getCategoryService();
+        this.adminService = factory.getAdminService();
     }
 
     /**
@@ -206,6 +209,95 @@ public class AppController {
      */
     public List<Category> categories() {
         return categoryService.listEnabled();
+    }
+
+    /**
+     * 全部分类（含停用），供管理员分类维护使用（迭代三 PR-C）。
+     *
+     * @return 分类列表
+     */
+    public List<Category> allCategories() {
+        return categoryService.listAll();
+    }
+
+    /**
+     * 审核物品（迭代三 PR-C，操作者取会话，管理员身份由服务层校验）。
+     *
+     * @param itemId 物品 ID
+     * @param pass   {@code true} 通过，{@code false} 驳回
+     * @param remark 审核说明
+     */
+    public void auditItem(int itemId, boolean pass, String remark) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        itemService.audit(currentUser.getId(), itemId, pass, remark);
+    }
+
+    /**
+     * 按条件查询用户（迭代三 PR-C，仅管理员可用）。
+     *
+     * @param keyword 用户名/姓名/学号关键词，可为 {@code null}
+     * @param role    角色编码，可为 {@code null}
+     * @param pageNo  页码
+     * @param pageSize 每页条数
+     * @return 用户列表
+     */
+    public List<User> queryUsers(String keyword, String role, int pageNo, int pageSize) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        return userService.queryUsers(keyword, role, pageNo, pageSize);
+    }
+
+    /**
+     * 冻结用户（迭代三 PR-C）。
+     *
+     * @param userId 目标用户 ID
+     */
+    public void freezeUser(int userId) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        userService.freezeUser(currentUser.getId(), userId);
+    }
+
+    /**
+     * 解冻用户（迭代三 PR-C）。
+     *
+     * @param userId 目标用户 ID
+     */
+    public void unfreezeUser(int userId) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        userService.unfreezeUser(currentUser.getId(), userId);
+    }
+
+    /**
+     * 新增分类（迭代三 PR-C）。
+     *
+     * @param name     分类名
+     * @param parentId 父分类 ID，{@code null} 表示一级分类
+     */
+    public void addCategory(String name, Integer parentId) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        adminService.addCategory(currentUser.getId(), name, parentId);
+    }
+
+    /**
+     * 启用/停用分类（迭代三 PR-C）。
+     *
+     * @param categoryId 分类 ID
+     * @param enabled    是否启用
+     */
+    public void toggleCategory(int categoryId, boolean enabled) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        adminService.toggleCategory(currentUser.getId(), categoryId, enabled);
     }
 
     public List<StatisticsDTO> statistics() {

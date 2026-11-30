@@ -64,6 +64,19 @@ class DisplayFormatsTest {
         assertEquals("-", DisplayFormats.dateTime(null));
     }
 
+    @Test
+    void roleAndUserStatusAreLocalized() {
+        assertEquals("学生", DisplayFormats.role("STUDENT"));
+        assertEquals("教师", DisplayFormats.role("teacher"));
+        assertEquals("管理员", DisplayFormats.role("ADMIN"));
+        assertEquals("-", DisplayFormats.role(null));
+
+        assertEquals("正常", DisplayFormats.userStatus("ACTIVE"));
+        assertEquals("已冻结", DisplayFormats.userStatus("FROZEN"));
+        assertEquals("已注销", DisplayFormats.userStatus("CANCELLED"));
+        assertEquals("LEGACY", DisplayFormats.userStatus("LEGACY"));
+    }
+
     private Item item(String tradeType, String price) {
         Item item = new Item();
         item.setTradeType(tradeType);

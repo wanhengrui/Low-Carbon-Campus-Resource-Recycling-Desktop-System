@@ -18,4 +18,11 @@ public interface CategoryService {
      * @return 启用分类列表，可能为空但不为 {@code null}
      */
     List<Category> listEnabled();
+
+    /**
+     * 查询全部分类（含停用），供管理员分类维护使用。
+     *
+     * @return 分类列表，可能为空但不为 {@code null}
+     */
+    List<Category> listAll();
 }

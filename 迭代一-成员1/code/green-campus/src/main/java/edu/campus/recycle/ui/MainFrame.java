@@ -41,6 +41,7 @@ public class MainFrame extends JFrame {
     private ItemSearchPanel searchPanel;
     private FavoritePanel favoritePanel;
     private MyItemPanel myItemPanel;
+    private AdminPanel adminPanel;
 
     public MainFrame(AppController appController, LoginResult loginResult) {
         super("绿色校园 · 工作台");
@@ -117,8 +118,8 @@ public class MainFrame extends JFrame {
                 + "迭代三接入 StatisticController。"), "statistics");
 
         if ("ADMIN".equalsIgnoreCase(loginResult.getRole())) {
-            contentPanel.add(placeholder("管理后台", "用户冻结/解冻、物品审核/下架、分类维护、操作日志；"
-                    + "迭代三接入 AdminController/UserController/ItemController。"), "admin");
+            adminPanel = new AdminPanel(appController);
+            contentPanel.add(adminPanel, "admin");
         }
 
         root.add(sidebar, BorderLayout.WEST);
@@ -226,7 +227,8 @@ public class MainFrame extends JFrame {
         card.add(line("√ 检索：关键词、分类、价格区间、成色、交易方式、排序与分页。"));
         card.add(line("√ 详情：双击列表查看完整信息，可直接收藏/取消收藏。"));
         card.add(line("√ 发布：图片落盘、提交审核；我的物品支持多状态筛选、修改与下架。"));
-        card.add(line("○ 流转、评价、统计、管理后台按迭代三计划继续接入。"));
+        card.add(line("√ 管理后台：物品审核、用户冻结、分类维护、操作日志（仅管理员可见）。"));
+        card.add(line("○ 流转、评价、统计按迭代三计划继续接入。"));
         card.add(Box.createVerticalStrut(12));
         JLabel hint = new JLabel("演示账号：admin / Admin@123　或　zhangsan / Student@123");
         hint.setForeground(UiTheme.MUTED);
@@ -286,6 +288,9 @@ public class MainFrame extends JFrame {
         }
         if ("my-items".equals(card) && myItemPanel != null) {
             myItemPanel.ensureLoaded();
+        }
+        if ("admin".equals(card) && adminPanel != null) {
+            adminPanel.ensureLoaded();
         }
         cardLayout.show(contentPanel, card);
         titleLabel.setText(title);

@@ -124,4 +124,48 @@ public final class DisplayFormats {
     public static String dateTime(LocalDateTime time) {
         return time == null ? "-" : DATE_TIME.format(time);
     }
+
+    /**
+     * 用户角色编码转中文。
+     *
+     * @param code STUDENT/TEACHER/ADMIN
+     * @return 中文名称，未知编码原样返回
+     */
+    public static String role(String code) {
+        if (code == null || code.isBlank()) {
+            return "-";
+        }
+        switch (code.trim().toUpperCase()) {
+            case "STUDENT":
+                return "学生";
+            case "TEACHER":
+                return "教师";
+            case "ADMIN":
+                return "管理员";
+            default:
+                return code;
+        }
+    }
+
+    /**
+     * 用户状态编码转中文。
+     *
+     * @param code ACTIVE/FROZEN/CANCELLED
+     * @return 中文名称，未知编码原样返回
+     */
+    public static String userStatus(String code) {
+        if (code == null || code.isBlank()) {
+            return "-";
+        }
+        switch (code.trim().toUpperCase()) {
+            case "ACTIVE":
+                return "正常";
+            case "FROZEN":
+                return "已冻结";
+            case "CANCELLED":
+                return "已注销";
+            default:
+                return code;
+        }
+    }
 }

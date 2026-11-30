@@ -22,4 +22,9 @@ public class CategoryServiceImpl implements CategoryService {
     public List<Category> listEnabled() {
         return categoryDao.findEnabled();
     }
+
+    @Override
+    public List<Category> listAll() {
+        return categoryDao.findAll();
+    }
 }
