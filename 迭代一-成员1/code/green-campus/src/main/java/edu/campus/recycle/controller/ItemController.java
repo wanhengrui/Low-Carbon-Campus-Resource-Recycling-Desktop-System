@@ -95,21 +95,49 @@ public class ItemController {
     }
 
     /**
-     * 检索物品（关键词/分类/价格区间/交易方式/状态/排序/分页）。
+     * 检索物品（公开视角：仅 ON_SALE，关键词/分类/价格区间/交易方式/排序/分页）。
+     *
+     * <p>保留旧签名以兼容既有界面调用；本入口不会返回非在售物品，传入其它
+     * {@code status} 时由服务层拒绝（{@code VAL-001}）。</p>
      */
     public PageResult<Item> search(ItemQuery query) {
         return itemService.search(query == null ? new ItemQuery() : query);
     }
 
     /**
-     * 物品详情（同时累加浏览数）。
+     * 带身份的检索（本人/管理员视角）：普通用户仅本人发布物品，管理员可全局。
      *
-     * @return 物品，不存在时返回 null
+     * @return 当前页结果；越权或参数非法时由服务层抛出 {@link AppException}
+     */
+    public PageResult<Item> searchForViewer(ItemQuery query, int viewerId) {
+        ControllerSupport.require(viewerId > 0, "用户ID非法");
+        return itemService.searchForViewer(query == null ? new ItemQuery() : query, viewerId);
+    }
+
+    /**
+     * 物品详情（公开视角：仅 ON_SALE，同时累加浏览数）。
+     *
+     * @return 物品，不存在或当前不对外公开时返回 null
      */
     public Item detail(int itemId) {
         ControllerSupport.require(itemId > 0, "物品ID非法");
         try {
             return itemService.detail(itemId);
+        } catch (AppException e) {
+            return null;
+        }
+    }
+
+    /**
+     * 带身份的物品详情：发布者可见本人任意状态，管理员可见任意状态，其余仅 ON_SALE。
+     *
+     * @return 物品，不存在或对当前用户不可见时返回 null
+     */
+    public Item detailForViewer(int itemId, int viewerId) {
+        ControllerSupport.require(itemId > 0, "物品ID非法");
+        ControllerSupport.require(viewerId > 0, "用户ID非法");
+        try {
+            return itemService.detailForViewer(itemId, viewerId);
         } catch (AppException e) {
             return null;
         }

@@ -1,10 +1,12 @@
 package edu.campus.recycle.util;
 
+import edu.campus.recycle.exception.ValidationException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -61,6 +63,37 @@ class ValidatorTest {
         assertTrue(Validator.isValidPrice(new BigDecimal("45.00")));
         assertFalse(Validator.isValidPrice(new BigDecimal("-1")));
         assertTrue(Validator.isValidDescription("九成新教材"));
-        assertThrows(RuntimeException.class, () -> Validator.checkUsername("a"));
+        var error = assertThrows(ValidationException.class, () -> Validator.checkUsername("a"));
+        assertEquals("VAL-001", error.getCode());
+    }
+
+    @Test
+    void usernameAndStudentNumberAcceptMaximumLengthOnly() {
+        assertTrue(Validator.isValidUsername("a".repeat(20)));
+        assertFalse(Validator.isValidUsername("a".repeat(21)));
+        assertFalse(Validator.isValidUsername(null));
+        assertTrue(Validator.isValidStudentNo("1".repeat(12)));
+        assertFalse(Validator.isValidStudentNo("1".repeat(13)));
+        assertFalse(Validator.isValidStudentNo(null));
+    }
+
+    @Test
+    void titleAndDescriptionRespectLengthBoundaries() {
+        assertFalse(Validator.isValidTitle("一"));
+        assertTrue(Validator.isValidTitle("教材"));
+        assertTrue(Validator.isValidTitle("书".repeat(50)));
+        assertFalse(Validator.isValidTitle("书".repeat(51)));
+        assertTrue(Validator.isValidDescription("书".repeat(500)));
+        assertFalse(Validator.isValidDescription("书".repeat(501)));
+        assertFalse(Validator.isValidDescription(null));
+    }
+
+    @Test
+    void imageValidatorChecksByteAndCountBoundaries() {
+        long twoMiB = 2L * 1024 * 1024;
+        Validator.checkImage("cover.png", twoMiB, 5);
+        assertThrows(ValidationException.class, () -> Validator.checkImage("cover.png", twoMiB + 1, 5));
+        assertThrows(ValidationException.class, () -> Validator.checkImage("cover.png", 0, 1));
+        assertThrows(ValidationException.class, () -> Validator.checkImage("cover.png", twoMiB, 6));
     }
 }

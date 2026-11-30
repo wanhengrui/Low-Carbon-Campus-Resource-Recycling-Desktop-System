@@ -21,10 +21,6 @@ if not exist "build\classes" mkdir "build\classes"
 echo [1/2] Compiling UI skeleton and dependencies...
 javac --release 17 -encoding UTF-8 -sourcepath src\main\java -d build\classes -cp "!LIBJAR!" src\main\java\edu\campus\recycle\ui\MainApp.java
 if errorlevel 1 (
-    echo [WARN] JDK 17 release mode unavailable; retrying with current JDK...
-    javac -encoding UTF-8 -sourcepath src\main\java -d build\classes -cp "!LIBJAR!" src\main\java\edu\campus\recycle\ui\MainApp.java
-)
-if errorlevel 1 (
     echo [ERROR] Compile failed.
     pause
     exit /b 1

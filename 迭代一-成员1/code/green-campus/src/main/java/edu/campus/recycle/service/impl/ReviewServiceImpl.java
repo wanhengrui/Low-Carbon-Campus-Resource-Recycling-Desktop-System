@@ -64,7 +64,7 @@ public class ReviewServiceImpl implements ReviewService {
             throw PermissionDeniedException.of("仅交易双方可评价该流转");
         }
         if (reviewDao.existsByFlowAndReviewer(flowId, reviewerId)) {
-            throw DuplicateEntityException.of("您已评价过该笔流转，不可重复评价");
+            throw DuplicateEntityException.ofCode("DUP-003", "您已评价过该笔流转，不可重复评价");
         }
         int revieweeId = Objects.equals(flow.getSellerId(), reviewerId)
                 ? flow.getBuyerId() : flow.getSellerId();
@@ -92,12 +92,9 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     /**
-     * 评价信用分规则：4-5 分奖励（credit.trade_bonus），1-2 分惩罚（credit.bad_review_penalty），3 分不变。
+     * 成交奖励由流转完成事件发放，评价仅在 1–2 分时扣分。
      */
     private int creditDelta(int score) {
-        if (score >= 4) {
-            return systemConfigDao.getInt("credit.trade_bonus", 2);
-        }
         if (score <= 2) {
             return systemConfigDao.getInt("credit.bad_review_penalty", -5);
         }

@@ -14,5 +14,9 @@ public interface AdminService {
 
     void toggleCategory(int operatorId, int categoryId, boolean enabled);
 
+    /** 无身份入口已停用；保留签名以让旧调用方获得明确权限错误。 */
+    @Deprecated
     List<OperationLog> recentLogs(int limit);
+
+    List<OperationLog> recentLogs(int operatorId, int limit);
 }

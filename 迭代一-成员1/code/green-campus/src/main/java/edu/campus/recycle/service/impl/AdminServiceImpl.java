@@ -7,6 +7,7 @@ import edu.campus.recycle.entity.Category;
 import edu.campus.recycle.entity.OperationLog;
 import edu.campus.recycle.entity.Role;
 import edu.campus.recycle.entity.User;
+import edu.campus.recycle.entity.UserStatus;
 import edu.campus.recycle.exception.DuplicateEntityException;
 import edu.campus.recycle.exception.EntityNotFoundException;
 import edu.campus.recycle.exception.PermissionDeniedException;
@@ -52,7 +53,7 @@ public class AdminServiceImpl implements AdminService {
             }
         }
         if (categoryDao.existsByName(parentId, trimmed)) {
-            throw DuplicateEntityException.of("同级分类名称已存在：" + trimmed);
+            throw DuplicateEntityException.ofCode("DUP-004", "同级分类名称已存在：" + trimmed);
         }
         Category category = new Category();
         category.setName(trimmed);
@@ -82,15 +83,28 @@ public class AdminServiceImpl implements AdminService {
 
     @Override
     public List<OperationLog> recentLogs(int limit) {
+        throw PermissionDeniedException.of("查询操作日志必须提供当前管理员身份");
+    }
+
+    @Override
+    public List<OperationLog> recentLogs(int operatorId, int limit) {
+        requireAdmin(operatorId);
         int safeLimit = limit <= 0 ? DEFAULT_RECENT_LIMIT : Math.min(limit, 200);
         return operationLogDao.findRecent(safeLimit);
     }
 
+    /**
+     * 校验操作用户为管理员且账号处于 {@code ACTIVE}：被冻结/注销的管理员不得继续执行管理操作
+     * （第 4 轮收口）。
+     */
     private User requireAdmin(int operatorId) throws PermissionDeniedException {
         User operator = userDao.findById(operatorId)
                 .orElseThrow(() -> EntityNotFoundException.of("操作用户不存在：id=" + operatorId));
         if (!Role.ADMIN.getCode().equals(operator.getRole())) {
             throw PermissionDeniedException.of("仅管理员可执行该操作");
+        }
+        if (!UserStatus.ACTIVE.getCode().equals(operator.getStatus())) {
+            throw PermissionDeniedException.of("管理员账号当前不可操作（非 ACTIVE 状态）");
         }
         return operator;
     }

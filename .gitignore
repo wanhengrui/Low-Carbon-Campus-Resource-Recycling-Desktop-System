@@ -35,3 +35,10 @@ desktop.ini
 # ---------- 本地临时备份 ----------
 *.bak
 _tools/_bak_*/
+
+# ---------- 本地验收快照与工具（保留报告，不重复提交源码副本） ----------
+迭代二-验收评估/snapshots/
+迭代二-验收评估/tools/
+迭代二-验收评估/integration-before/
+迭代二-验收评估/evidence/
+迭代二-验收评估/combined/

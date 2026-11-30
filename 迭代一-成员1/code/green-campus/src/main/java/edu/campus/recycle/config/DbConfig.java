@@ -28,7 +28,8 @@ public final class DbConfig {
         this.schemaPath = config.getProperty(ConfigManager.KEY_SCHEMA, "../../db/schema.sql");
         this.seedPath = config.getProperty(ConfigManager.KEY_SEED, "../../db/seed-data.sql");
         this.imageDir = config.getProperty(ConfigManager.KEY_IMAGE_DIR, "data/images");
-        this.seedOnStart = config.getBoolean(ConfigManager.KEY_SEED_ON_START, true);
+        // 演示种子默认关闭：正常启动不得向已有库导入演示数据；仅首次建库时按开关决定。
+        this.seedOnStart = config.getBoolean(ConfigManager.KEY_SEED_ON_START, false);
     }
 
     /**

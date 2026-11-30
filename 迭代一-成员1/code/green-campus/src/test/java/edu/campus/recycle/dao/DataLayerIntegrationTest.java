@@ -59,7 +59,12 @@ class DataLayerIntegrationTest extends DatabaseTestSupport {
         assertEquals("DONE", dao.getTradeFlowDao().findById(flow.getId()).orElseThrow().getStatus());
     }
 
-    @Test void publishFailureRollsBackBothItemAndImageRows() {
+    @Test void publishFailureRollsBackBothItemAndImageRows() throws Exception {
+        java.nio.file.Path imageRoot = java.nio.file.Path.of(ConfigManager.getInstance().getProperty("app.image.dir", "data/images"));
+        java.nio.file.Files.createDirectories(imageRoot);
+        java.nio.file.Path testImage = java.nio.file.Files.createTempFile(imageRoot, "rollback-test-", ".png");
+        java.nio.file.Files.write(testImage, new byte[]{1, 2, 3});
+        String storedPath = java.nio.file.Path.of("").toAbsolutePath().relativize(testImage.toAbsolutePath()).toString();
         Item candidate = item("发布事务候选");
         dao.getItemDao().deleteById(candidate.getId());
         candidate.setId(null);
@@ -71,8 +76,11 @@ class DataLayerIntegrationTest extends DatabaseTestSupport {
         ItemEventBus.getInstance().register(failure);
         try {
             assertThrows(IllegalStateException.class, () -> ServiceFactory.getInstance().getItemService()
-                    .publish(candidate, List.of("data/images/test.png")));
-        } finally { ItemEventBus.getInstance().unregister(failure); }
+                    .publish(candidate, List.of(storedPath)));
+        } finally {
+            ItemEventBus.getInstance().unregister(failure);
+            java.nio.file.Files.deleteIfExists(testImage);
+        }
         assertEquals(itemCount, dao.getItemDao().findAll().size());
         assertEquals(imageCount, dao.getItemImageDao().findAll().size());
     }

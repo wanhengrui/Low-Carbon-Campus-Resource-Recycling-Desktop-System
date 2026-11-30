@@ -63,7 +63,12 @@ public class AdminController {
     /**
      * 最近操作日志（limit 限制在 1-200）。
      */
+    @Deprecated
     public List<OperationLog> recentLogs(int limit) {
-        return adminService.recentLogs(Math.min(Math.max(1, limit), 200));
+        return adminService.recentLogs(limit);
+    }
+
+    public List<OperationLog> recentLogs(int operatorId, int limit) {
+        return adminService.recentLogs(operatorId, Math.min(Math.max(1, limit), 200));
     }
 }

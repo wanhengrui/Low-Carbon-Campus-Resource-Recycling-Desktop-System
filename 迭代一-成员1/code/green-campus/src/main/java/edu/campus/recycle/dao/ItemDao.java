@@ -46,6 +46,12 @@ public interface ItemDao extends BaseDao<Item, Integer> {
      */
     int countSearch(ItemQuery query);
 
+    /** 管理查询：省略 status 时覆盖全部状态；仅供已完成权限检查的 Service 使用。 */
+    List<Item> searchAllStatuses(ItemQuery query);
+
+    /** 与 searchAllStatuses 使用相同筛选条件的总数。 */
+    int countSearchAllStatuses(ItemQuery query);
+
     /**
      * 更新物品状态并记录审核/下架备注。
      *
@@ -72,6 +78,9 @@ public interface ItemDao extends BaseDao<Item, Integer> {
      * @return 受影响行数
      */
     int increaseFavoriteCount(int itemId, int delta);
+
+    /** 以当前事务中的收藏记录重新计算物品收藏数。 */
+    int refreshFavoriteCount(int itemId);
 
     /**
      * 查询某用户发布的物品。

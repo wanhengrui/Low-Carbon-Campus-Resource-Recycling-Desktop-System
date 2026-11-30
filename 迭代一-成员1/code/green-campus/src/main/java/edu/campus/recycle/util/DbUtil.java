@@ -6,6 +6,7 @@ import edu.campus.recycle.exception.TransactionException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -181,6 +182,59 @@ public final class DbUtil {
     public void markRollbackOnly() {
         if (isInTransaction()) {
             ROLLBACK_ONLY.set(true);
+        }
+    }
+
+    /**
+     * 模板方法：受控 DDL 事务，仅供数据库重建 / 重置使用（{@code DatabaseInitializer.reset}）。
+     *
+     * <p>与 {@link #executeInTransaction} 的差异：取连接后先执行
+     * {@code PRAGMA foreign_keys = OFF}，使 DROP TABLE 等重建 DDL 不受既有外键数据影响
+     * （例如 category.parent_id 自引用 RESTRICT）；事务内仍复用 ThreadLocal 连接，
+     * 提交/回滚语义与业务事务一致。</p>
+     *
+     * <p>禁止在业务事务中调用：关闭外键会破坏业务事务的一致性前提。业务写入一律走
+     * {@link #executeInTransaction}。</p>
+     *
+     * @param callback 重建事务体
+     * @param <T>      返回类型
+     * @return 事务体返回值
+     */
+    public <T> T executeInDdlTransaction(TransactionCallback<T> callback) {
+        if (isInTransaction()) {
+            throw new IllegalStateException("不能在业务事务执行数据库重建脚本");
+        }
+        Connection conn = null;
+        try {
+            conn = getConnection();
+            try (Statement stmt = conn.createStatement()) {
+                // 只在事务之外切换才生效；连接关闭后该设置随之失效，不会污染业务连接。
+                stmt.execute("PRAGMA foreign_keys = OFF");
+            }
+            conn.setAutoCommit(false);
+            TX_CONNECTION.set(conn);
+            ROLLBACK_ONLY.set(false);
+            LOG.log(Level.FINE, "数据库重建事务开始（外键强制已临时关闭）");
+            T result = callback.doInTransaction(conn);
+            if (Boolean.TRUE.equals(ROLLBACK_ONLY.get())) {
+                throw TransactionException.of("重建过程中操作失败，事务已标记为必须回滚", null);
+            }
+            conn.commit();
+            LOG.log(Level.FINE, "数据库重建事务提交");
+            return result;
+        } catch (RuntimeException | Error e) {
+            rollbackQuietly(conn);
+            throw e;
+        } catch (Exception e) {
+            rollbackQuietly(conn);
+            LOG.log(Level.SEVERE, "数据库重建失败已回滚：" + e.getMessage(), e);
+            throw TransactionException.of("数据库重建失败，已整体回滚：" + e.getMessage(), e);
+        } finally {
+            TX_CONNECTION.remove();
+            ROLLBACK_ONLY.remove();
+            if (conn != null) {
+                closeQuietly(conn);
+            }
         }
     }
 

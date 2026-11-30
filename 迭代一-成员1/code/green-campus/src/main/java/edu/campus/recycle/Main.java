@@ -28,7 +28,9 @@ import edu.campus.recycle.util.DaoFactory;
 import edu.campus.recycle.util.DbUtil;
 import edu.campus.recycle.util.ServiceFactory;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -42,8 +44,8 @@ import java.util.logging.Logger;
  * {@code ItemService.audit(pass=true)} 审核通过（写入 {@code published_at}）后才能被检索与申请；
  * 演示因此插入"管理员审核"步骤，并改用 {@code controller} 包薄壳调用业务（界面层视角）。</p>
  *
- * <p>本演示在独立数据库文件 {@code data/demo.db} 上重建 schema 并导入
- * {@code db/seed-data.sql} 演示数据，不触碰任何验证库。</p>
+ * <p>本演示使用操作系统临时目录下的专用数据库文件（每次运行新建），在其上建 schema 并导入
+ * {@code db/seed-data.sql} 演示数据；不写 {@code data/greencampus.db}，不触碰任何验证库。</p>
  */
 public final class Main {
 
@@ -58,40 +60,44 @@ public final class Main {
 
     public static void main(String[] args) {
         System.out.println("============================================================");
-        System.out.println(" 绿色校园闲置物品循环流转平台 · 迭代一（成员1 数据层 D7 骨架）");
+        System.out.println(" 绿色校园闲置物品循环流转平台 · 控制台演示");
         System.out.println(" 技术栈：Java 17 + SQLite(JDBC) + 手写 DAO + 工厂/策略/观察者/模板方法");
         System.out.println("============================================================");
         try {
-            runDemo();
+            runDemo(Files.createTempDirectory("green-campus-demo-"));
+        } catch (IOException e) {
+            throw new IllegalStateException("无法创建演示目录", e);
         } catch (AppException e) {
             System.out.println("[业务异常] code=" + e.getCode() + "，" + e.getUserMessage());
             LOG.warning(() -> "演示中断：" + e.getCode());
+            System.exit(1);
         } catch (RuntimeException e) {
             System.out.println("[运行异常] " + e.getMessage());
             LOG.warning(() -> "演示中断：" + e);
+            System.exit(1);
         }
     }
 
-    private static void runDemo() {
+    private static void runDemo(Path demoDirectory) {
         ServiceFactory factory = ServiceFactory.getInstance();
         UserService userService = factory.getUserService();
         ItemService itemService = factory.getItemService();
         StatisticService statisticService = factory.getStatisticService();
         UserDao userDao = DaoFactory.getInstance().getUserDao();
 
-        // 控制器薄壳（界面层只依赖 controller，不直连 service/dao）
+        // 控制器薄壳（模拟界面层的调用视角；演示同时直接使用 service/dao，便于展示工厂与事务边界）
         UserController userController = new UserController();
         ItemController itemController = new ItemController();
         TradeController tradeController = new TradeController();
         ReviewController reviewController = new ReviewController();
         StatisticController statisticController = new StatisticController();
 
-        // 1. 初始化数据库（执行 schema + seed）
+        // 1. 新建本次演示专用的数据库，与正式启动入口隔离
         DbConfig config = DbConfig.getInstance();
-        // 控制台演示只重建独立 demo.db，绝不覆盖 GUI 的 greencampus.db。
-        DbUtil.getInstance().init("jdbc:sqlite:data/demo.db");
-        DatabaseInitializer.reset(true);
-        System.out.println("[1/9] 数据库初始化完成：" + DbUtil.getInstance().getJdbcUrl());
+        String demoUrl = "jdbc:sqlite:" + demoDirectory.resolve("demo.db");
+        DbUtil.getInstance().init(demoUrl);
+        DatabaseInitializer.initialize(true);
+        System.out.println("[1/9] 数据库初始化完成：" + demoUrl);
         System.out.println("      system_config 项数：" + config.loadSystemConfigMap().size());
         List<Category> categories = DaoFactory.getInstance().getCategoryDao().findEnabled();
         System.out.println("      可用分类数：" + categories.size()
@@ -128,7 +134,7 @@ public final class Main {
         item.setOriginalPrice(new BigDecimal("89.00"));
         item.setConditionLevel(8);
         item.setTags("数据库,教材,计算机");
-        Item published = itemService.publish(item, List.of("data/images/demo-book-1.jpg"));
+        Item published = itemService.publish(item, List.of());
         System.out.println("[4/9] 发布物品成功：itemId=" + published.getId()
                 + "，状态=" + published.getStatus() + "（默认待审核）"
                 + "，上架时间=" + published.getPublishedAt());
@@ -137,7 +143,7 @@ public final class Main {
         User admin = userDao.findByUsername("admin")
                 .orElseThrow(() -> new IllegalStateException("种子管理员 admin 不存在"));
         String auditMessage = itemController.audit(admin.getId(), published.getId(), true, "演示审核通过");
-        Item audited = itemService.detail(published.getId());
+        Item audited = itemService.detailForViewer(published.getId(), demoUser.getId());
         System.out.println("[5/9] " + auditMessage + "，当前状态=" + audited.getStatus()
                 + "，上架时间=" + audited.getPublishedAt());
 
@@ -171,12 +177,12 @@ public final class Main {
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("未找到刚创建的流转"));
         System.out.println("[7/9] " + applyMessage + "；" + tradeController.agree(flow.getId(), demoUser.getId())
-                + "，物品状态=" + itemService.detail(published.getId()).getStatus());
+                + "，物品状态=" + itemService.detailForViewer(published.getId(), demoUser.getId()).getStatus());
 
         // 8. 确认成交（跨表事务：物品 SOLD + 流转 DONE + 信用分 + 日志 + 统计）+ 评价/收藏
         int sellerCreditBefore = userService.findById(demoUser.getId()).getCreditScore();
         String confirmMessage = tradeController.confirm(flow.getId(), demoUser.getId());
-        Item sold = itemService.detail(published.getId());
+        Item sold = itemService.detailForViewer(published.getId(), demoUser.getId());
         System.out.println("[8/9] " + confirmMessage + "：物品状态=" + sold.getStatus()
                 + "，卖家信用分 " + sellerCreditBefore + " -> "
                 + userService.findById(demoUser.getId()).getCreditScore());
@@ -189,11 +195,11 @@ public final class Main {
                 + "；买家未读消息=" + tradeController.countUnread(buyer.getId())
                 + "；" + demoUser.getUsername() + " 流转详情条数="
                 + tradeController.historyDetail(demoUser.getId(), null, 1, 5).size());
-        System.out.println("      最近操作日志条数：" + factory.getAdminService().recentLogs(10).size());
+        System.out.println("      最近操作日志条数：" + factory.getAdminService().recentLogs(admin.getId(), 10).size());
 
         // 9. 统计与 CSV 导出（经 StatisticController）
         LocalDateTime from = LocalDateTime.of(2026, 1, 1, 0, 0, 0);
-        LocalDateTime to = LocalDateTime.of(2026, 12, 31, 23, 59, 59);
+        LocalDateTime to = LocalDateTime.now().plusDays(1);
         List<StatisticsDTO> statistics = statisticController.statisticsByCategory(from, to);
         System.out.println("[9/9] 完成流转统计（按一级分类）：");
         for (StatisticsDTO dto : statistics) {
@@ -202,7 +208,7 @@ public final class Main {
                     + String.format("%.2f", dto.getCarbonReduction()) + " kgCO2e");
         }
         System.out.println("      碳减排总量：" + statisticController.carbonReduction(from, to) + " kgCO2e");
-        String csvPath = statisticController.exportCsv(Path.of("data", "export", "statistics.csv"), from, to);
+        String csvPath = statisticController.exportCsv(demoDirectory.resolve("statistics.csv"), from, to);
         System.out.println("      统计 CSV 已导出：" + csvPath);
         System.out.println("============================================================");
         System.out.println(" 演示流程全部通过（注册/登录/发布/审核/检索/流转/成交事务/评价/收藏/统计）");

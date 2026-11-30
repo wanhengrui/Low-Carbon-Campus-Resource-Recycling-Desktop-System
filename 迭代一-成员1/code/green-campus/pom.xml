@@ -10,16 +10,30 @@
     <packaging>jar</packaging>
 
     <name>green-campus</name>
-    <description>校园闲置物品循环流转平台（软件构造 迭代一）</description>
+    <description>绿色校园闲置物品循环流转平台（软件构造 迭代三统一构建）</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>17</maven.compiler.release>
+
+        <!-- 依赖版本集中管理 -->
         <sqlite-jdbc.version>3.46.1.0</sqlite-jdbc.version>
-        <junit-jupiter.version>5.10.2</junit-jupiter.version>
+        <slf4j.version>2.0.13</slf4j.version>
         <logback.version>1.5.6</logback.version>
+        <junit-jupiter.version>5.10.2</junit-jupiter.version>
+        <jacoco.version>0.8.14</jacoco.version>
+
+        <!-- 程序入口：默认控制台演示版（临时库、9 步流程）；
+             GUI 可选构建：mvn -Dmain.class=edu.campus.recycle.ui.MainApp package -->
         <main.class>edu.campus.recycle.Main</main.class>
+
+        <!-- JaCoCo 执行数据文件：agent、report、check 三处共用这一个显式路径。
+             使用工程相对路径而非绝对路径，避免中文工程目录进入 -javaagent 参数；
+             配合 surefire 固定 workingDirectory=${project.basedir} 保证相对路径落在本工程 target/。 -->
+        <jacoco.datafile>target/jacoco.exec</jacoco.datafile>
+        <!-- 普通测试的可选附加 JVM 参数；coverage profile 会覆盖完整 argLine。 -->
+        <jacocoArgLine/>
     </properties>
 
     <dependencies>
@@ -30,7 +44,12 @@
             <version>${sqlite-jdbc.version}</version>
         </dependency>
 
-        <!-- 日志后端：logback-classic + slf4j-api -->
+        <!-- 日志：SLF4J 2.0 API + logback 1.5 实现（二者版本需匹配） -->
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4j.version}</version>
+        </dependency>
         <dependency>
             <groupId>ch.qos.logback</groupId>
             <artifactId>logback-classic</artifactId>
@@ -48,6 +67,24 @@
 
     <build>
         <finalName>green-campus-${project.version}</finalName>
+
+        <!-- 将 迭代一-成员1/db/ 下的建库与种子脚本打进 classpath 的 db/ 目录：
+             脱离工程目录用 java -jar 启动时，DatabaseInitializer 可从 jar 内回退读取 /db/*.sql。 -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>../../db</directory>
+                <targetPath>db</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>schema.sql</include>
+                    <include>seed-data.sql</include>
+                </includes>
+            </resource>
+        </resources>
+
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -64,7 +101,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
                 <configuration>
-                    <argLine>-Dfile.encoding=UTF-8</argLine>
+                    <!-- 普通测试默认无 agent；coverage profile 显式使用相对路径 agent。 -->
+                    <argLine>@{jacocoArgLine} -Dfile.encoding=UTF-8</argLine>
+                    <!-- 固定测试 JVM 工作目录为工程根：JaCoCo 使用相对数据文件路径时不依赖调用位置 -->
+                    <workingDirectory>${project.basedir}</workingDirectory>
                 </configuration>
             </plugin>
 
@@ -81,7 +121,7 @@
                 </configuration>
             </plugin>
 
-            <!-- 可执行 fat jar：java -jar green-campus-1.0.0.jar -->
+            <!-- 可执行 fat jar：java -jar target/green-campus-1.0.0.jar -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
@@ -108,6 +148,8 @@
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
                                     <mainClass>${main.class}</mainClass>
                                 </transformer>
+                                <!-- 合并依赖中的 META-INF/services（SLF4J 2.0 通过 ServiceLoader 发现 logback 绑定） -->
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                             </transformers>
                         </configuration>
                     </execution>
@@ -115,4 +157,120 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <!-- 覆盖率审计：mvn -Pcoverage verify（必须在 code/green-campus 目录执行）
+             1) 复制 runtime agent 并以相对路径注入，数据写到 target/jacoco.exec；
+             2) verify 阶段先由 antrun 检查数据文件存在，缺失即失败（不允许静默 skip）；
+             3) report 生成 target/site/jacoco/index.html；
+             4) check 校验 service/impl 行覆盖率 ≥ 60%。 -->
+        <profile>
+            <id>coverage</id>
+            <build>
+                <plugins>
+                    <!-- prepare-agent 会把 destFile 强制转绝对路径；Windows 中文路径经
+                         fork 参数编码会失真。复制 agent 后使用两个相对路径避免该问题。 -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <version>3.7.0</version>
+                        <executions>
+                            <execution>
+                                <id>copy-coverage-agent</id>
+                                <phase>initialize</phase>
+                                <goals><goal>copy</goal></goals>
+                                <configuration>
+                                    <artifactItems>
+                                        <artifactItem>
+                                            <groupId>org.jacoco</groupId>
+                                            <artifactId>org.jacoco.agent</artifactId>
+                                            <version>${jacoco.version}</version>
+                                            <classifier>runtime</classifier>
+                                            <type>jar</type>
+                                            <outputDirectory>${project.build.directory}</outputDirectory>
+                                            <destFileName>jacoco-agent.jar</destFileName>
+                                        </artifactItem>
+                                    </artifactItems>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-surefire-plugin</artifactId>
+                        <configuration>
+                            <argLine>"-javaagent:target/jacoco-agent.jar=destfile=${jacoco.datafile},append=false" -Dfile.encoding=UTF-8</argLine>
+                        </configuration>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-antrun-plugin</artifactId>
+                        <version>3.1.0</version>
+                        <executions>
+                            <execution>
+                                <id>require-jacoco-data</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>run</goal>
+                                </goals>
+                                <configuration>
+                                    <target>
+                                        <available file="${project.basedir}/${jacoco.datafile}"
+                                                   property="jacoco.datafile.present"/>
+                                        <fail unless="jacoco.datafile.present"
+                                              message="JaCoCo 执行数据缺失：${project.basedir}/${jacoco.datafile}。请确认测试真实运行（勿 -DskipTests），且相对路径 JaCoCo agent 已注入；本构建拒绝在无覆盖率数据时静默通过。"/>
+                                    </target>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <version>${jacoco.version}</version>
+                        <executions>
+                            <execution>
+                                <id>coverage-report</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>report</goal>
+                                </goals>
+                                <configuration>
+                                    <dataFile>${jacoco.datafile}</dataFile>
+                                    <outputDirectory>${project.reporting.outputDirectory}/jacoco</outputDirectory>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>coverage-check</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>check</goal>
+                                </goals>
+                                <configuration>
+                                    <dataFile>${jacoco.datafile}</dataFile>
+                                    <haltOnFailure>true</haltOnFailure>
+                                    <includes>
+                                        <include>edu/campus/recycle/service/impl/**</include>
+                                    </includes>
+                                    <rules>
+                                        <rule>
+                                            <element>BUNDLE</element>
+                                            <limits>
+                                                <limit>
+                                                    <counter>LINE</counter>
+                                                    <value>COVEREDRATIO</value>
+                                                    <minimum>0.60</minimum>
+                                                </limit>
+                                            </limits>
+                                        </rule>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>

@@ -151,9 +151,18 @@ public class ItemDaoImpl extends AbstractJdbcDao<Item> implements ItemDao {
 
     @Override
     public List<Item> search(ItemQuery query) {
+        return searchInternal(query, true);
+    }
+
+    @Override
+    public List<Item> searchAllStatuses(ItemQuery query) {
+        return searchInternal(query, false);
+    }
+
+    private List<Item> searchInternal(ItemQuery query, boolean publicDefault) {
         StringBuilder sql = new StringBuilder("SELECT " + COLUMNS_ALIASED + " FROM " + TABLE + " i");
         List<Object> params = new ArrayList<>();
-        appendCondition(sql, params, query);
+        appendCondition(sql, params, query, publicDefault);
         sql.append(" ORDER BY ").append(resolveSortStrategy(query.getSortByOrDefault()).orderByClause());
         sql.append(" LIMIT ? OFFSET ?");
         params.add(query.getLimit());
@@ -163,13 +172,22 @@ public class ItemDaoImpl extends AbstractJdbcDao<Item> implements ItemDao {
 
     @Override
     public int countSearch(ItemQuery query) {
+        return countSearchInternal(query, true);
+    }
+
+    @Override
+    public int countSearchAllStatuses(ItemQuery query) {
+        return countSearchInternal(query, false);
+    }
+
+    private int countSearchInternal(ItemQuery query, boolean publicDefault) {
         StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM " + TABLE + " i");
         List<Object> params = new ArrayList<>();
-        appendCondition(sql, params, query);
+        appendCondition(sql, params, query, publicDefault);
         return queryInt(sql.toString(), params.toArray());
     }
 
-    private void appendCondition(StringBuilder sql, List<Object> params, ItemQuery query) {
+    private void appendCondition(StringBuilder sql, List<Object> params, ItemQuery query, boolean publicDefault) {
         sql.append(" WHERE 1 = 1");
         if (query.getKeyword() != null && !query.getKeyword().isBlank()) {
             String like = "%" + query.getKeyword().trim() + "%";
@@ -192,13 +210,18 @@ public class ItemDaoImpl extends AbstractJdbcDao<Item> implements ItemDao {
             sql.append(" AND i.price <= ?");
             params.add(query.getMaxPrice());
         }
+        if (query.getConditionMin() != null) {
+            sql.append(" AND i.condition_level >= ?");
+            params.add(query.getConditionMin());
+        }
         if (query.getTradeType() != null && !query.getTradeType().isBlank()) {
             sql.append(" AND i.trade_type = ?");
             params.add(query.getTradeType());
         }
-        if (query.getStatus() != null && !query.getStatus().isBlank()) {
+        String status = query.getStatus();
+        if (publicDefault || (status != null && !status.isBlank())) {
             sql.append(" AND i.status = ?");
-            params.add(query.getStatus());
+            params.add(status == null || status.isBlank() ? ItemStatus.ON_SALE.getCode() : status);
         }
         if (query.getOwnerId() != null) {
             sql.append(" AND i.owner_id = ?");
@@ -232,6 +255,13 @@ public class ItemDaoImpl extends AbstractJdbcDao<Item> implements ItemDao {
     public int increaseFavoriteCount(int itemId, int delta) {
         return executeUpdate("UPDATE " + TABLE
                 + " SET favorite_count = MAX(0, favorite_count + ?) WHERE id = ?", delta, itemId);
+    }
+
+    @Override
+    public int refreshFavoriteCount(int itemId) {
+        return executeUpdate("UPDATE " + TABLE
+                + " SET favorite_count = (SELECT COUNT(*) FROM favorite WHERE item_id = ?) WHERE id = ?",
+                itemId, itemId);
     }
 
     @Override

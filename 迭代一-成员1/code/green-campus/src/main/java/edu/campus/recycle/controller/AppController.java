@@ -1,6 +1,7 @@
 package edu.campus.recycle.controller;
 
 import edu.campus.recycle.config.DatabaseInitializer;
+import edu.campus.recycle.config.DbConfig;
 import edu.campus.recycle.dto.ItemQuery;
 import edu.campus.recycle.dto.LoginResult;
 import edu.campus.recycle.dto.PageResult;
@@ -34,6 +35,12 @@ public class AppController {
     private final ReviewService reviewService;
     private final StatisticService statisticService;
 
+    /** 只从控制器会话取得日志查询身份，UI 不传入管理员 ID。 */
+    public List<edu.campus.recycle.entity.OperationLog> recentLogs(int limit) {
+        if (currentUser == null) throw edu.campus.recycle.exception.PermissionDeniedException.of("请先登录");
+        return ServiceFactory.getInstance().getAdminService().recentLogs(currentUser.getId(), limit);
+    }
+
     private User currentUser;
 
     public AppController() {
@@ -50,6 +57,7 @@ public class AppController {
      * 初始化数据库（界面启动时调用一次）。
      */
     public void bootstrapDatabase() {
+        DbConfig.getInstance().applyToDbUtil();
         DatabaseInitializer.initialize();
     }
 
@@ -59,6 +67,7 @@ public class AppController {
      * @return 登录结果
      */
     public LoginResult login(String username, String rawPassword) {
+        this.currentUser = null;
         LoginResult result = userService.login(username, rawPassword);
         this.currentUser = userService.findById(result.getUserId());
         return result;
@@ -76,6 +85,12 @@ public class AppController {
     }
 
     public Item publishItem(Item item, List<String> imagePaths) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        if (item != null) {
+            item.setOwnerId(currentUser.getId());
+        }
         return itemService.publish(item, imagePaths);
     }
 
@@ -83,8 +98,17 @@ public class AppController {
         return itemService.search(query);
     }
 
+    /** 本人/管理员管理列表的身份来自登录会话，UI 不得自行传入 viewerId。 */
+    public PageResult<Item> searchManagedItems(ItemQuery query) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        return itemService.searchForViewer(query, currentUser.getId());
+    }
+
     public Item itemDetail(int itemId) {
-        return itemService.detail(itemId);
+        return currentUser == null ? itemService.detail(itemId)
+                : itemService.detailForViewer(itemId, currentUser.getId());
     }
 
     public TradeFlow applyTrade(int itemId, String remark) {
