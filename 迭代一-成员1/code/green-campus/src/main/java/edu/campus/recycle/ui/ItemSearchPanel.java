@@ -53,7 +53,7 @@ public class ItemSearchPanel extends JPanel {
     private final JTextField keywordField = new JTextField(16);
     private final JTextField minPriceField = new JTextField(6);
     private final JTextField maxPriceField = new JTextField(6);
-    private final JComboBox<CategoryChoice> categoryBox = new JComboBox<>();
+    private final JComboBox<CategoryOption> categoryBox = new JComboBox<>();
     private final JComboBox<String> tradeBox = new JComboBox<>(TRADE_LABELS);
     private final JComboBox<String> conditionBox = new JComboBox<>(conditionLabels());
     private final JComboBox<String> sortBox = new JComboBox<>(SORT_LABELS);
@@ -266,15 +266,15 @@ public class ItemSearchPanel extends JPanel {
         Integer selected = selectedCategoryId();
         categoryNames.clear();
         categoryBox.removeAllItems();
-        categoryBox.addItem(new CategoryChoice(null, "全部分类"));
+        categoryBox.addItem(new CategoryOption(null, "全部分类"));
         for (Category category : categories) {
             categoryNames.put(category.getId(), category.getName());
-            categoryBox.addItem(new CategoryChoice(category.getId(), category.getName()));
+            categoryBox.addItem(new CategoryOption(category.getId(), category.getName()));
         }
         model.setCategoryNames(categoryNames);
         if (selected != null) {
             for (int i = 0; i < categoryBox.getItemCount(); i++) {
-                CategoryChoice choice = categoryBox.getItemAt(i);
+                CategoryOption choice = categoryBox.getItemAt(i);
                 if (selected.equals(choice.id())) {
                     categoryBox.setSelectedIndex(i);
                     break;
@@ -368,7 +368,7 @@ public class ItemSearchPanel extends JPanel {
 
     private Integer selectedCategoryId() {
         Object selected = categoryBox.getSelectedItem();
-        return selected instanceof CategoryChoice ? ((CategoryChoice) selected).id() : null;
+        return selected instanceof CategoryOption ? ((CategoryOption) selected).id() : null;
     }
 
     private void openDetail() {
@@ -393,13 +393,5 @@ public class ItemSearchPanel extends JPanel {
         searchButton.setEnabled(!busy);
         resetButton.setEnabled(!busy);
         searchButton.setText(busy ? "查询中…" : "查 询");
-    }
-
-    /** 分类下拉项：ID 为 {@code null} 表示"全部分类"。 */
-    private record CategoryChoice(Integer id, String name) {
-        @Override
-        public String toString() {
-            return name;
-        }
     }
 }

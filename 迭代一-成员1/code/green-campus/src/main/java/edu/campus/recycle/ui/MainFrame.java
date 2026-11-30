@@ -40,6 +40,7 @@ public class MainFrame extends JFrame {
     private final JLabel titleLabel = new JLabel("首页");
     private ItemSearchPanel searchPanel;
     private FavoritePanel favoritePanel;
+    private MyItemPanel myItemPanel;
 
     public MainFrame(AppController appController, LoginResult loginResult) {
         super("绿色校园 · 工作台");
@@ -106,12 +107,10 @@ public class MainFrame extends JFrame {
         contentPanel.add(searchPanel, "search");
         favoritePanel = new FavoritePanel(appController);
         contentPanel.add(favoritePanel, "favorites");
-        contentPanel.add(placeholder("发布物品", "标题、分类、描述、交易方式、价格、成色、标签、图片；"
-                + "迭代三 PR-B 接入 AppController.publishItem。"), "publish");
-        contentPanel.add(placeholder("我的物品", "我发布的物品、修改与下架；"
-                + "待成员2补齐按 ownerId 查询的 Controller 方法后接入。"), "my-items");
+        myItemPanel = new MyItemPanel(appController);
+        contentPanel.add(myItemPanel, "my-items");
         contentPanel.add(placeholder("流转记录", "我收到/我发起的申请、同意、成交、取消与历史；"
-                + "迭代二接入 TradeController.historyDetail/agree/confirm/cancel。"), "trade");
+                + "迭代三 PR-D 接入 TradeController。"), "trade");
         contentPanel.add(placeholder("评价与信用", "完成后互评、信用分与信用等级；"
                 + "迭代二接入 ReviewController + UserController.getCredit。"), "review");
         contentPanel.add(placeholder("统计报表", "按分类统计流转数量/金额、碳减排估算与 CSV 导出；"
@@ -226,7 +225,8 @@ public class MainFrame extends JFrame {
         card.add(line("√ 登录、注册、导航沿用迭代一成果，全部经 Controller 与 SQLite。"));
         card.add(line("√ 检索：关键词、分类、价格区间、成色、交易方式、排序与分页。"));
         card.add(line("√ 详情：双击列表查看完整信息，可直接收藏/取消收藏。"));
-        card.add(line("○ 发布、我的物品、流转、评价、统计、管理后台按迭代三计划继续接入。"));
+        card.add(line("√ 发布：图片落盘、提交审核；我的物品支持多状态筛选、修改与下架。"));
+        card.add(line("○ 流转、评价、统计、管理后台按迭代三计划继续接入。"));
         card.add(Box.createVerticalStrut(12));
         JLabel hint = new JLabel("演示账号：admin / Admin@123　或　zhangsan / Student@123");
         hint.setForeground(UiTheme.MUTED);
@@ -270,11 +270,22 @@ public class MainFrame extends JFrame {
     }
 
     private void showCard(String card, String title) {
+        if ("publish".equals(card)) {
+            // 发布是对话框动作：先切到「我的物品」，再弹出发布窗口，保存后直接看到结果。
+            showCard("my-items", "我的物品");
+            if (myItemPanel != null) {
+                myItemPanel.openPublishDialog();
+            }
+            return;
+        }
         if ("search".equals(card) && searchPanel != null) {
             searchPanel.ensureLoaded();
         }
         if ("favorites".equals(card) && favoritePanel != null) {
             favoritePanel.ensureLoaded();
+        }
+        if ("my-items".equals(card) && myItemPanel != null) {
+            myItemPanel.ensureLoaded();
         }
         cardLayout.show(contentPanel, card);
         titleLabel.setText(title);

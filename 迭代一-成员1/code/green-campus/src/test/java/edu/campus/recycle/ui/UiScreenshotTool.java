@@ -94,6 +94,21 @@ public final class UiScreenshotTool {
         Thread.sleep(1500);
         capture(frameHolder[0], "04-favorites");
 
+        clickNav(frameHolder[0], "我的物品");
+        Thread.sleep(1600);
+        capture(frameHolder[0], "05-my-items");
+
+        PublishItemDialog[] publishHolder = new PublishItemDialog[1];
+        SwingUtilities.invokeAndWait(() -> {
+            PublishItemDialog dialog = new PublishItemDialog(frameHolder[0], app, null, null);
+            dialog.setModalityType(Dialog.ModalityType.MODELESS);
+            dialog.setVisible(true);
+            publishHolder[0] = dialog;
+        });
+        Thread.sleep(1200);
+        capture(publishHolder[0], "06-publish-dialog");
+        SwingUtilities.invokeAndWait(publishHolder[0]::dispose);
+
         SwingUtilities.invokeAndWait(frameHolder[0]::dispose);
         app.logout();
         System.out.println("screenshots written to " + new File(OUT_DIR).getAbsolutePath());

@@ -127,6 +127,32 @@ public class AppController {
         return itemService.search(query);
     }
 
+    /**
+     * 修改本人发布的物品（迭代三新增，操作者身份取自会话）。
+     *
+     * @param item 待更新物品，{@code id} 必须存在
+     * @return 同一物品对象
+     */
+    public Item updateItem(Item item) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        itemService.updateItem(item, currentUser.getId());
+        return item;
+    }
+
+    /**
+     * 下架本人发布的物品（迭代三新增，管理员同样经此入口，权限由服务层判断）。
+     *
+     * @param itemId 物品 ID
+     */
+    public void offShelf(int itemId) {
+        if (currentUser == null) {
+            throw new IllegalStateException("请先登录");
+        }
+        itemService.offShelf(itemId, currentUser.getId());
+    }
+
     /** 本人/管理员管理列表的身份来自登录会话，UI 不得自行传入 viewerId。 */
     public PageResult<Item> searchManagedItems(ItemQuery query) {
         if (currentUser == null) {
